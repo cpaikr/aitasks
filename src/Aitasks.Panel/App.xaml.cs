@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -8,7 +9,6 @@ namespace Aitasks.Panel;
 
 public partial class App : Application
 {
-    private const string InstanceName = @"Local\aitasks-panel";
     private static readonly TimeSpan OpenInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan ClosedInterval = TimeSpan.FromSeconds(15);
 
@@ -19,11 +19,12 @@ public partial class App : Application
     private PanelModel _model = null!;
     private PanelWindow _window = null!;
     private bool _failing;
+    private long _lastSample;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        _showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName, out var first);
+        _showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, AgentPipe.InstanceName, out var first);
         if (!first)
         {
             // Already running: ask that instance to open its panel.
@@ -56,6 +57,7 @@ public partial class App : Application
         ThreadPool.RegisterWaitForSingleObject(_showRequest,
             (_, _) => Dispatcher.BeginInvoke(OpenPanel), null, Timeout.Infinite, executeOnlyOnce: false);
         Collect(openWhenReady: settings.Apps.Count == 0);
+        ServeAgents();
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -106,6 +108,26 @@ public partial class App : Application
         }
     }
 
+    private async void ServeAgents()
+    {
+        try
+        {
+            await AgentPipe.ServeAsync(AgentPipe.Name, AnswerAgentAsync, _stop.Token);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Another program has the name. The panel still works without the command.
+            Log.Write(e);
+        }
+    }
+
+    private async Task<byte[]?> AnswerAgentAsync()
+    {
+        // Samples close together would measure CPU over too short a time.
+        if (_failing || Stopwatch.GetElapsedTime(_lastSample) > OpenInterval) await SampleAsync();
+        return _failing ? null : AgentReport.ToJson(_monitor.Report(_model.Selection));
+    }
+
     private void Warn(string message) => _tray?.ShowBalloonTip(5000, "aitasks", message, Forms.ToolTipIcon.Warning);
 
     private void Save(SettingsStore? store, Settings settings)
@@ -127,6 +149,7 @@ public partial class App : Application
         try
         {
             await Task.Run(_monitor.Sample);
+            _lastSample = Stopwatch.GetTimestamp();
             _failing = false;
         }
         catch (Exception e)

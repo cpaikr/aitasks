@@ -18,7 +18,6 @@ public enum ItemKind
 
 /// <param name="Names">Empty when unknown. Several when the item holds several things.</param>
 /// <param name="HasNoWindow">The item is known to have nothing on screen.</param>
-/// <param name="InRamHistory">Empty for an item of several processes, because which ones it had is not recorded.</param>
 public sealed record ItemUsage(
     ProcessKey Key,
     ItemKind Kind,
@@ -28,7 +27,6 @@ public sealed record ItemUsage(
     long InRamBytes,
     double? CpuShare,
     TimeSpan UnusedFor,
-    IReadOnlyList<long> InRamHistory,
     bool HasNoWindow = false);
 
 /// <summary>Own items and started programs are both counted in the totals.</summary>

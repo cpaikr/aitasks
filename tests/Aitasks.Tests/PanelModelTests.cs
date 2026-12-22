@@ -13,7 +13,7 @@ public class PanelModelTests
     private PanelModel Model(params RunningApp[] running) => new(_saved, s => _saved = s, () => running);
 
     private static ItemUsage Item(int id, long megabytes, double unusedHours) =>
-        new(new ProcessKey(id, id), ItemKind.Process, ["a.exe"], null, megabytes * Megabyte, megabytes * Megabyte / 2, null, TimeSpan.FromHours(unusedHours), [1, 2]);
+        new(new ProcessKey(id, id), ItemKind.Process, ["a.exe"], null, megabytes * Megabyte, megabytes * Megabyte / 2, null, TimeSpan.FromHours(unusedHours));
 
     private static AppUsage App(string id, params ItemUsage[] items) => new(id, id, items, []);
 
