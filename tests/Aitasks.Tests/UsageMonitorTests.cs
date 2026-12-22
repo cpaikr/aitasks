@@ -58,6 +58,62 @@ public class UsageMonitorTests
     }
 
     [Fact]
+    public void Cpu_of_a_process_that_started_since_the_last_sample_is_known()
+    {
+        _adapter.Items[Key(1)] = new ItemDetails(ItemKind.Session, ["Session"], null, ReportedState.Idle, _clock.Now - TimeSpan.FromHours(3));
+        After(TimeSpan.Zero, Process(1, 0, "a.exe"));
+        After(TimeSpan.FromSeconds(10), Process(1, 0, "a.exe", cpuSeconds: 1), Process(2, 1, "a.exe", cpuSeconds: 4));
+        Assert.Equal(0.5 / Environment.ProcessorCount, Usage().Items.Single().CpuShare!.Value, 6);
+        Assert.Equal(TimeSpan.Zero, Usage().Items.Single().UnusedFor);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(-2)]
+    public void Moving_the_clock_does_not_change_unused_time(int hours)
+    {
+        _adapter.Items[Key(2)] = new ItemDetails(ItemKind.Session, ["Session"], null, ReportedState.Unknown, null);
+        ProcessSample[] samples = [Process(1, 0, "a.exe"), Process(2, 0, "a.exe")];
+        After(TimeSpan.Zero, samples);
+        _clock.Moved = TimeSpan.FromHours(hours);
+        After(TimeSpan.FromMinutes(10), samples);
+        Assert.All(Usage().Items, i => Assert.Equal(TimeSpan.FromMinutes(10), i.UnusedFor));
+        var report = _monitor.Report([App]);
+        Assert.Equal(TimeSpan.FromMinutes(10), report.Time - report.Since);
+
+        // Times an application reports use the clock as it is now.
+        _adapter.Items[Key(2)] = _adapter.Items[Key(2)] with { State = ReportedState.Idle, IdleSince = _clock.GetUtcNow() - TimeSpan.FromMinutes(5) };
+        After(TimeSpan.Zero, samples);
+        Assert.Equal(TimeSpan.FromMinutes(5), Usage().Items.Single(i => i.Kind == ItemKind.Session).UnusedFor);
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(80, true)]
+    public void Small_wakeups_across_a_long_gap_are_not_use(double cpuSeconds, bool used)
+    {
+        After(TimeSpan.Zero, Process(1, 0, "a.exe"));
+        After(TimeSpan.FromHours(2), Process(1, 0, "a.exe", cpuSeconds: cpuSeconds));
+        Assert.Equal(used ? TimeSpan.Zero : TimeSpan.FromHours(2), Usage().Items.Single().UnusedFor);
+    }
+
+    [Fact]
+    public async Task Figures_can_be_read_while_an_adapter_is_slow()
+    {
+        After(TimeSpan.Zero, Process(1, 0, "a.exe"));
+        using var reading = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        _adapter.OnRead = () => { reading.Set(); release.Wait(TimeSpan.FromSeconds(10)); };
+        var sample = Task.Run(_monitor.Sample);
+        Assert.True(reading.Wait(TimeSpan.FromSeconds(10)));
+        var report = Task.Run(Usage);
+        var finished = await Task.WhenAny(report, Task.Delay(TimeSpan.FromSeconds(5)));
+        release.Set();
+        await sample;
+        Assert.Same(report, finished);
+    }
+
+    [Fact]
     public void Started_programs_count_in_the_total_but_not_as_unused()
     {
         ProcessSample[] samples = [Process(1, 0, "a.exe", 100), Process(2, 1, "helper.exe", 40)];
@@ -166,6 +222,32 @@ public class UsageMonitorTests
         Assert.Equal(process.StartTime.ToFileTimeUtc(), self.Key.StartFileTime);
         Assert.InRange(self.CommittedBytes, process.PrivateMemorySize64 / 2, process.PrivateMemorySize64 * 2);
         Assert.InRange(self.InRamBytes, 1, process.WorkingSet64 * 2);
+        Assert.Equal(process.MainModule!.ModuleName, self.ImageName, ignoreCase: true);
+        process.Refresh();
+        Assert.InRange(self.Cpu, TimeSpan.FromTicks(1), process.TotalProcessorTime);
         Assert.NotEmpty(monitor.RunningApps());
+    }
+
+    [Fact]
+    public void A_child_process_reports_its_parent_and_path()
+    {
+        // With its input held open, the command waits until it is closed.
+        using var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe")
+        {
+            RedirectStandardInput = true, RedirectStandardOutput = true, CreateNoWindow = true,
+        })!;
+        try
+        {
+            var sample = ProcessSnapshot.Take().Single(p => p.Key.Id == child.Id);
+            Assert.Equal(Environment.ProcessId, sample.ParentId);
+            Assert.EndsWith(@"\cmd.exe", new ProgramInfo().PathOf(sample.Key), StringComparison.OrdinalIgnoreCase);
+            // The same ID with another start time is another process.
+            Assert.Null(new ProgramInfo().PathOf(sample.Key with { StartFileTime = sample.Key.StartFileTime - 1 }));
+        }
+        finally
+        {
+            child.StandardInput.Close();
+            child.WaitForExit(5000);
+        }
     }
 }

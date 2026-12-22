@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aitasks.Core;
 using Aitasks.Panel;
 
@@ -161,6 +162,36 @@ public class PanelModelTests
         Assert.StartsWith("2시간 30분 동안 미사용", model.Apps[0].Unused[0].Detail);
         Assert.Contains("CPU: 알 수 없음", model.Apps[0].Unused[0].Tip);
         Assert.Equal(LanguageChoice.Korean, _saved.Language);
+    }
+
+    [Fact]
+    public void Changing_language_while_choosing_updates_the_list_and_keeps_the_search()
+    {
+        _saved = _saved with { Apps = [new("gone", "Gone")] };
+        var model = Model(new RunningApp("a", "Alpha", Megabyte));
+        model.Choose();
+        model.Search = "gon";
+        Assert.Equal("Not running", model.Choices.Single().Figure);
+        model.LanguageIndex = (int)LanguageChoice.Korean;
+        Assert.Equal("실행 중 아님", model.Choices.Single().Figure);
+        Assert.Equal("gon", model.Search);
+    }
+
+    [Theory]
+    [InlineData("en-US", "Exit")]
+    [InlineData("ko-KR", "종료")]
+    public void Same_as_windows_follows_the_display_language(string display, string expected)
+    {
+        var before = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = new CultureInfo(display);
+            Assert.Equal(expected, Strings.For(LanguageChoice.SameAsWindows).Exit);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = before;
+        }
     }
 
     [Theory]

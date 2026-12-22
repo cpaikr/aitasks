@@ -60,6 +60,7 @@ public sealed class PanelModel : Observable
             Raise(nameof(Languages));
             Raise(nameof(LanguageIndex));
             ShowSelected();
+            foreach (var choice in _allChoices) choice.Translate(Text);
             if (_report is not null) Show(_report, reorder: false);
         }
     }
@@ -103,9 +104,9 @@ public sealed class PanelModel : Observable
         var chosen = _settings.Apps.Select(a => a.Id).ToHashSet();
         _allChoices =
         [
-            .. running.Where(a => chosen.Contains(a.Id)).Select(a => Choice(a.Id, a.Name, Strings.Bytes(a.CommittedBytes), true)),
-            .. _settings.Apps.Where(a => running.All(r => r.Id != a.Id)).Select(a => Choice(a.Id, a.Name, Text.NotRunning, true)),
-            .. running.Where(a => !chosen.Contains(a.Id)).Select(a => Choice(a.Id, a.Name, Strings.Bytes(a.CommittedBytes), false)),
+            .. running.Where(a => chosen.Contains(a.Id)).Select(a => Choice(a.Id, a.Name, a.CommittedBytes, true)),
+            .. _settings.Apps.Where(a => running.All(r => r.Id != a.Id)).Select(a => Choice(a.Id, a.Name, null, true)),
+            .. running.Where(a => !chosen.Contains(a.Id)).Select(a => Choice(a.Id, a.Name, a.CommittedBytes, false)),
         ];
         _search = "";
         Raise(nameof(Search));
@@ -119,7 +120,12 @@ public sealed class PanelModel : Observable
         if (CanGoBack) IsChoosing = false;
     }
 
-    private ChoiceRow Choice(string id, string name, string figure, bool chosen) => new(id, name, figure, chosen, OnChosen);
+    private ChoiceRow Choice(string id, string name, long? committedBytes, bool chosen)
+    {
+        var row = new ChoiceRow(id, name, committedBytes, chosen, OnChosen);
+        row.Translate(Text);
+        return row;
+    }
 
     private void OnChosen(ChoiceRow row)
     {

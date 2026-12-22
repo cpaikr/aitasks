@@ -18,7 +18,7 @@ public enum ItemKind
 
 /// <param name="Names">Empty when unknown. Several when the item holds several things.</param>
 /// <param name="HasNoWindow">The item is known to have nothing on screen.</param>
-/// <param name="InRamHistory">Empty when it cannot be known, because processes in the item have come and gone.</param>
+/// <param name="InRamHistory">Empty for an item of several processes, because which ones it had is not recorded.</param>
 public sealed record ItemUsage(
     ProcessKey Key,
     ItemKind Kind,

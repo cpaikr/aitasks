@@ -21,7 +21,10 @@ public sealed class SettingsStore(string file)
 
     public static SettingsStore ForThisUser() => new(Path.Combine(DefaultFolder, "settings.json"));
 
-    /// <summary>Unreadable settings are set aside, not overwritten, and the defaults are used.</summary>
+    /// <summary>
+    /// Settings that make no sense are set aside, not overwritten, and the defaults are used.
+    /// A file that cannot be opened or set aside is an error: saving over it would lose it.
+    /// </summary>
     public Settings Load()
     {
         if (!File.Exists(file)) return new Settings();

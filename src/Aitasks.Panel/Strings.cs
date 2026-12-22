@@ -10,8 +10,7 @@ public abstract class Strings
     {
         LanguageChoice.English => new English(),
         LanguageChoice.Korean => new Korean(),
-        _ => CultureInfo.InstalledUICulture.TwoLetterISOLanguageName == "ko"
-            || CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ko" ? new Korean() : new English(),
+        _ => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ko" ? new Korean() : new English(),
     };
 
     public abstract string NothingUnused { get; }
@@ -40,6 +39,7 @@ public abstract class Strings
     public abstract string Options { get; }
     public abstract string Language { get; }
     public abstract string SameAsWindows { get; }
+    public abstract string SettingsNotRead { get; }
     public abstract string SettingsNotSaved { get; }
     public abstract string Open { get; }
     public abstract string Exit { get; }
@@ -101,6 +101,7 @@ public abstract class Strings
         public override string Options => "Applications and language";
         public override string Language => "Language";
         public override string SameAsWindows => "Same as Windows";
+        public override string SettingsNotRead => "Your saved choices could not be read. They are kept, and changes apply until aitasks closes.";
         public override string SettingsNotSaved => "Your choices could not be saved. They apply until aitasks closes.";
         public override string Open => "Open aitasks";
         public override string Exit => "Exit";
@@ -143,6 +144,7 @@ public abstract class Strings
         public override string Options => "앱 및 언어 설정";
         public override string Language => "언어";
         public override string SameAsWindows => "Windows와 동일";
+        public override string SettingsNotRead => "저장된 설정을 읽지 못했습니다. 기존 설정은 그대로 두며, 변경 내용은 aitasks를 종료하기 전까지만 적용됩니다.";
         public override string SettingsNotSaved => "설정을 저장하지 못했습니다. aitasks를 종료하기 전까지만 적용됩니다.";
         public override string Open => "aitasks 열기";
         public override string Exit => "종료";

@@ -12,12 +12,18 @@ public sealed class UsageMonitor(
     IReadOnlyList<IAppAdapter> adapters,
     Action<Exception>? adapterFailed = null)
 {
+    // Reading Windows and the adapters' files can be slow, so it happens outside the lock that
+    // Report and RunningApps need on the interface thread.
+    private readonly Lock _sampling = new();
     private readonly Lock _lock = new();
     private readonly Dictionary<ProcessKey, ProcessActivity> _activity = [];
     private readonly HashSet<IAppAdapter> _failedAdapters = [];
     private State? _state;
+    private (DateTimeOffset Time, long Timestamp)? _began;
 
-    private sealed record State(DateTimeOffset Time, DateTimeOffset Since, SystemMemory Memory, ProcessTree Tree,
+    /// <param name="Time">Unaffected by changes to the computer's clock. Every duration uses it.</param>
+    /// <param name="ClockTime">What the clock said, for comparing with times from elsewhere.</param>
+    private sealed record State(DateTimeOffset Time, DateTimeOffset ClockTime, DateTimeOffset Since, SystemMemory Memory, ProcessTree Tree,
         IReadOnlyDictionary<ProcessKey, ItemDetails> Details, IReadOnlyList<IAppAdapter> Incomplete);
 
     public static UsageMonitor ForThisComputer(Action<Exception>? adapterFailed = null) =>
@@ -26,21 +32,26 @@ public sealed class UsageMonitor(
 
     public void Sample()
     {
-        lock (_lock)
+        lock (_sampling)
         {
             var samples = takeSnapshot();
+            var clockTime = clock.GetUtcNow();
+            var began = _began ??= (clockTime, clock.GetTimestamp());
+            var now = began.Time + clock.GetElapsedTime(began.Timestamp);
             var memory = readMemory();
-            var now = clock.GetUtcNow();
-            foreach (var sample in samples)
-            {
-                if (_activity.TryGetValue(sample.Key, out var activity)) activity.Observe(sample, now);
-                else _activity[sample.Key] = new ProcessActivity(sample, now);
-            }
-            var running = samples.Select(s => s.Key).ToHashSet();
-            foreach (var ended in _activity.Keys.Where(k => !running.Contains(k)).ToList()) _activity.Remove(ended);
-            programs.Forget(running);
             var (details, incomplete) = ReadAdapters(samples);
-            _state = new State(now, _state?.Since ?? now, memory, new ProcessTree(samples, programs), details, incomplete);
+            var running = samples.Select(s => s.Key).ToHashSet();
+            lock (_lock)
+            {
+                foreach (var sample in samples)
+                {
+                    if (_activity.TryGetValue(sample.Key, out var activity)) activity.Observe(sample, now);
+                    else _activity[sample.Key] = new ProcessActivity(sample, now, _state?.Time);
+                }
+                foreach (var ended in _activity.Keys.Where(k => !running.Contains(k)).ToList()) _activity.Remove(ended);
+                programs.Forget(running);
+                _state = new State(now, clockTime, began.Time, memory, new ProcessTree(samples, programs), details, incomplete);
+            }
         }
     }
 
@@ -51,7 +62,7 @@ public sealed class UsageMonitor(
             var state = Current();
             var assigned = state.Tree.Assign(selection.Select(a => a.Id).ToHashSet());
             var apps = selection.Select(app => Usage(app, assigned[app.Id].ToList(), state)).ToList();
-            return new MonitorReport(state.Time, state.Since, state.Memory, apps);
+            return new MonitorReport(state.ClockTime, state.ClockTime - (state.Time - state.Since), state.Memory, apps);
         }
     }
 
@@ -138,15 +149,15 @@ public sealed class UsageMonitor(
         var details = state.Details[key];
         // An item can report itself idle while something it started is still working.
         var seen = processes.Concat(started).Max(p => _activity[p.Key].LastSeenUse);
+        var idleSince = state.Time - (state.ClockTime - details.IdleSince);
         var lastUsed = details switch
         {
             { State: ReportedState.Busy } => state.Time,
-            { State: ReportedState.Idle, IdleSince: { } since } => seen > since ? seen.Value : since,
+            { State: ReportedState.Idle } when idleSince is { } since => seen > since ? seen.Value : since,
             _ => processes.Concat(started).Max(p => _activity[p.Key].LastUsed),
         };
         return Combined(key, details.Kind, details.Names, details.Folder, processes, lastUsed, state.Time) with
         {
-            InRamHistory = AddUp([.. processes.Select(p => _activity[p.Key].InRamHistory)]),
             HasNoWindow = details.HasNoWindow,
         };
     }
@@ -162,7 +173,7 @@ public sealed class UsageMonitor(
         return new ItemUsage(key, kind, names, folder,
             processes.Sum(p => p.CommittedBytes),
             processes.Sum(p => p.InRamBytes),
-            cpu.All(c => c is null) ? null : cpu.Sum(),
+            cpu.Contains(null) ? null : cpu.Sum(),
             lastUsed < now ? now - lastUsed : TimeSpan.Zero,
             []);
     }
@@ -176,13 +187,4 @@ public sealed class UsageMonitor(
 
     private static List<ItemUsage> Sorted(IEnumerable<ItemUsage> items) =>
         [.. items.OrderByDescending(i => i.UnusedFor).ThenByDescending(i => i.CommittedBytes)];
-
-    /// <summary>Adds histories that all end now but may have begun at different times.</summary>
-    private static IReadOnlyList<long> AddUp(IReadOnlyList<IReadOnlyList<long>> histories)
-    {
-        var total = new long[histories.Max(h => h.Count)];
-        foreach (var history in histories)
-            for (var i = 0; i < history.Count; i++) total[total.Length - history.Count + i] += history[i];
-        return total;
-    }
 }

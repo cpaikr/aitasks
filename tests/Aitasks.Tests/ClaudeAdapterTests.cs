@@ -61,6 +61,13 @@ public sealed class ClaudeAdapterTests : IDisposable
     }
 
     [Fact]
+    public void A_damaged_file_whose_id_another_program_now_has_is_ignored()
+    {
+        Write("{ half a fi");
+        Assert.True(_adapter.Read([Make.Process(41, 0, "other.exe")]).IsComplete);
+    }
+
+    [Fact]
     public void A_half_written_file_keeps_the_last_details()
     {
         Write("""{"procStart":"134424020119121064","name":"Kept"}""");

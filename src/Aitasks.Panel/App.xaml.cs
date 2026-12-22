@@ -35,12 +35,23 @@ public partial class App : Application
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         DispatcherUnhandledException += (_, error) => Log.Write(error.Exception);
 
-        var store = SettingsStore.ForThisUser();
-        var settings = store.Load();
+        // Null when the saved choices could not be read, so that nothing overwrites them.
+        SettingsStore? store = SettingsStore.ForThisUser();
+        var settings = new Settings();
+        try
+        {
+            settings = store.Load();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Write(error);
+            store = null;
+        }
         _model = new PanelModel(settings, changed => Save(store, changed), _monitor.RunningApps);
         _model.SelectionChanged += () => Refresh(reorder: false);
         _window = new PanelWindow(_model);
         CreateTrayIcon();
+        if (store is null) Warn(_model.Text.SettingsNotRead);
 
         ThreadPool.RegisterWaitForSingleObject(_showRequest,
             (_, _) => Dispatcher.BeginInvoke(OpenPanel), null, Timeout.Infinite, executeOnlyOnce: false);
@@ -95,8 +106,11 @@ public partial class App : Application
         }
     }
 
-    private void Save(SettingsStore store, Settings settings)
+    private void Warn(string message) => _tray?.ShowBalloonTip(5000, "aitasks", message, Forms.ToolTipIcon.Warning);
+
+    private void Save(SettingsStore? store, Settings settings)
     {
+        if (store is null) return;
         try
         {
             store.Save(settings);
@@ -104,7 +118,7 @@ public partial class App : Application
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Log.Write(e);
-            _tray?.ShowBalloonTip(5000, "aitasks", _model.Text.SettingsNotSaved, Forms.ToolTipIcon.Warning);
+            Warn(_model.Text.SettingsNotSaved);
         }
     }
 

@@ -18,6 +18,15 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(LanguageChoice.Korean, loaded.Language);
     }
 
+    [Fact]
+    public void Settings_that_cannot_be_opened_are_an_error_and_stay()
+    {
+        new SettingsStore(FilePath).Save(new Settings { Apps = [new("program:a.exe", "A")] });
+        using (new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Throws<IOException>(() => new SettingsStore(FilePath).Load());
+        Assert.Single(new SettingsStore(FilePath).Load().Apps);
+    }
+
     [Theory]
     [InlineData("{ not json")]
     [InlineData("null")]

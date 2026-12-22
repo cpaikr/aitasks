@@ -30,7 +30,7 @@ public sealed class ClaudeAdapter(string sessionsFolder) : IAppAdapter
         // Without the folder there are no sessions, only the desktop app.
         if (!Directory.Exists(sessionsFolder)) return new AdapterReading(new Dictionary<ProcessKey, ItemDetails>(), true);
 
-        var runningById = running.ToDictionary(p => p.Key.Id, p => p.Key);
+        var runningById = running.Where(p => AppliesTo(p.ImageName)).ToDictionary(p => p.Key.Id, p => p.Key);
         var cache = new Dictionary<int, Cached>();
         var complete = true;
         foreach (var file in new DirectoryInfo(sessionsFolder).EnumerateFiles("*.json"))

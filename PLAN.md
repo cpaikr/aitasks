@@ -32,8 +32,8 @@
 
 ## First version
 
-Steps 1 to 3 are built. In step 3, RAM history is collected but no longer shown
-in the panel, and CPU history is not built. Decide with step 5 whether agents
+Steps 1 to 3 are built. In step 3, RAM history is collected for each process but
+no longer shown in the panel, and CPU history is not built. Decide with step 5 whether agents
 need it; otherwise remove it. Step 4 is built. Step 5 remains.
 
 1. **Choose applications.** List running applications with a checkbox and a

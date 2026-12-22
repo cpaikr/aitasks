@@ -19,12 +19,16 @@ internal sealed class ProcessActivity
     private TimeSpan _previousCpu;
     private DateTimeOffset _nextHistory;
 
-    public ProcessActivity(ProcessSample sample, DateTimeOffset now)
+    /// <param name="previousSample">
+    /// When processes were last listed, or null the first time. A process missing from that list
+    /// started after it, so all of its CPU time falls in between.
+    /// </param>
+    public ProcessActivity(ProcessSample sample, DateTimeOffset now, DateTimeOffset? previousSample)
     {
-        LastUsed = _windowStart = _previousTime = now;
-        _windowCpu = _previousCpu = sample.Cpu;
-        _nextHistory = now;
-        RecordHistory(sample, now);
+        LastUsed = _nextHistory = now;
+        _windowStart = _previousTime = previousSample ?? now;
+        _windowCpu = _previousCpu = previousSample is null ? sample.Cpu : TimeSpan.Zero;
+        Observe(sample, now);
     }
 
     /// <summary>Last meaningful use, or when collection began if none was seen.</summary>
@@ -33,7 +37,7 @@ internal sealed class ProcessActivity
     /// <summary>Last meaningful use that was actually seen.</summary>
     public DateTimeOffset? LastSeenUse { get; private set; }
 
-    /// <summary>Share of the whole computer's CPU, from 0 to 1, or null before a second sample.</summary>
+    /// <summary>Share of the whole computer's CPU, from 0 to 1, or null at the first sample of all.</summary>
     public double? CpuShare { get; private set; }
 
     public IReadOnlyList<long> InRamHistory => [.. _inRam];
@@ -46,7 +50,9 @@ internal sealed class ProcessActivity
         _previousTime = now;
         _previousCpu = sample.Cpu;
 
-        var used = sample.Cpu - _windowCpu >= MeaningfulCpu;
+        // Samples can be hours apart after sleep. Small wakeups over that time are not use now.
+        var windows = Math.Max(1, (now - _windowStart) / Window);
+        var used = sample.Cpu - _windowCpu >= MeaningfulCpu * windows;
         if (used) LastSeenUse = LastUsed = now;
         if (used || now - _windowStart >= Window)
         {

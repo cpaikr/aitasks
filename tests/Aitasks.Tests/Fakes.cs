@@ -15,14 +15,23 @@ internal sealed class FakeAdapter : IAppAdapter
 {
     public Dictionary<ProcessKey, ItemDetails> Items { get; } = [];
     public Exception? Error { get; set; }
+    public Action? OnRead { get; set; }
     public bool AppliesTo(string imageName) => imageName == "a.exe";
-    public AdapterReading Read(IReadOnlyList<ProcessSample> running) => Error is null ? new(Items, true) : throw Error;
+    public AdapterReading Read(IReadOnlyList<ProcessSample> running)
+    {
+        OnRead?.Invoke();
+        return Error is null ? new(Items, true) : throw Error;
+    }
 }
 
 internal sealed class FakeClock : TimeProvider
 {
     public DateTimeOffset Now { get; set; } = new(2027, 1, 4, 9, 0, 0, TimeSpan.Zero);
-    public override DateTimeOffset GetUtcNow() => Now;
+    /// <summary>How far someone has moved the clock, which no time passing explains.</summary>
+    public TimeSpan Moved { get; set; }
+    public override DateTimeOffset GetUtcNow() => Now + Moved;
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+    public override long GetTimestamp() => Now.Ticks;
 }
 
 internal static class Make

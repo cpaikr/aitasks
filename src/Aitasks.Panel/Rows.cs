@@ -205,16 +205,20 @@ public sealed class AppRow : Observable
     }
 }
 
-public sealed class ChoiceRow(string id, string name, string figure, bool isChosen, Action<ChoiceRow> changed) : Observable
+/// <param name="committedBytes">Null when the application is not running.</param>
+public sealed class ChoiceRow(string id, string name, long? committedBytes, bool isChosen, Action<ChoiceRow> changed) : Observable
 {
     private bool _isChosen = isChosen;
+    private string _figure = "";
 
     public string Id { get; } = id;
     public string Name { get; } = name;
-    public string Figure { get; } = figure;
+    public string Figure { get => _figure; private set => Set(ref _figure, value); }
     public bool IsChosen
     {
         get => _isChosen;
         set { if (Set(ref _isChosen, value)) changed(this); }
     }
+
+    public void Translate(Strings text) => Figure = committedBytes is { } bytes ? Strings.Bytes(bytes) : text.NotRunning;
 }

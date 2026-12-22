@@ -28,6 +28,10 @@ public sealed partial class ProgramInfo : IProgramInfo
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool CloseHandle(nint handle);
 
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetProcessTimes(nint process, out long created, out long exited, out long kernel, out long user);
+
     [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool QueryFullProcessImageName(nint process, uint flags, [Out] char[] name, ref uint size);
@@ -37,7 +41,7 @@ public sealed partial class ProgramInfo : IProgramInfo
 
     public string? PathOf(ProcessKey key)
     {
-        if (!_paths.TryGetValue(key, out var path)) _paths[key] = path = ReadPath(key.Id);
+        if (!_paths.TryGetValue(key, out var path)) _paths[key] = path = ReadPath(key);
         return path;
     }
 
@@ -60,12 +64,15 @@ public sealed partial class ProgramInfo : IProgramInfo
         foreach (var key in _paths.Keys.Where(k => !running.Contains(k)).ToList()) _paths.Remove(key);
     }
 
-    private static string? ReadPath(int id)
+    private static string? ReadPath(ProcessKey key)
     {
-        var process = OpenProcess(QueryLimitedInformation, false, id);
+        var process = OpenProcess(QueryLimitedInformation, false, key.Id);
         if (process == 0) return null;
         try
         {
+            // Windows may have given the ID to another program since the snapshot. It cannot do
+            // so while this handle is open.
+            if (!GetProcessTimes(process, out var started, out _, out _, out _) || started != key.StartFileTime) return null;
             var name = new char[1024];
             var size = (uint)name.Length;
             return QueryFullProcessImageName(process, 0, name, ref size) ? new string(name, 0, (int)size) : null;
