@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>aitasks-panel</AssemblyName>
+    <RootNamespace>Aitasks.Panel</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon, which WPF does not provide. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>aitasks.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- A monitor should use little memory itself; short pauses do not matter here. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <Product>aitasks</Product>
+    <AssemblyTitle>aitasks</AssemblyTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+    <Resource Include="Fonts\*.ttf" />
+    <Resource Include="aitasks.ico" />
+    <None Include="Fonts\LICENSE.txt" Link="Pretendard-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="..\Aitasks.Core\Aitasks.Core.csproj" />
+  </ItemGroup>
+</Project>

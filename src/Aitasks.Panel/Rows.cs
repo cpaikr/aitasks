@@ -1,0 +1,220 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using Aitasks.Core;
+
+namespace Aitasks.Panel;
+
+public abstract class Observable : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    protected bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return false;
+        field = value;
+        Raise(name);
+        return true;
+    }
+
+    protected void Raise(string? name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+    /// <summary>
+    /// Updates rows in place. While the panel is open rows keep their order and new ones go
+    /// last, so nothing moves under the pointer.
+    /// </summary>
+    protected static void Sync<TRow, TModel, TKey>(
+        ObservableCollection<TRow> rows, IReadOnlyList<TModel> models,
+        Func<TRow, TKey> rowKey, Func<TModel, TKey> modelKey,
+        Func<TModel, TRow> create, Action<TRow, TModel> update, bool reorder) where TKey : notnull
+    {
+        var wanted = models.Select(modelKey).ToHashSet();
+        for (var i = rows.Count - 1; i >= 0; i--)
+            if (!wanted.Contains(rowKey(rows[i]))) rows.RemoveAt(i);
+        var existing = rows.ToDictionary(rowKey);
+        for (var i = 0; i < models.Count; i++)
+        {
+            if (!existing.TryGetValue(modelKey(models[i]), out var row))
+            {
+                row = create(models[i]);
+                if (reorder) rows.Insert(i, row);
+                else rows.Add(row);
+            }
+            else if (reorder && rows.IndexOf(row) is var at && at != i)
+            {
+                rows.Move(at, i);
+            }
+            update(row, models[i]);
+        }
+    }
+}
+
+public sealed class ItemRow(ProcessKey key, Action<ItemRow> opened) : Observable
+{
+    private string _name = "", _amount = "", _detail = "", _tip = "", _others = "";
+    private bool _isOpen;
+
+    public ProcessKey Key { get; } = key;
+    public string Name { get => _name; private set => Set(ref _name, value); }
+    /// <summary>How many more names the item has, such as "+2". Empty for one name.</summary>
+    public string Others { get => _others; private set => Set(ref _others, value); }
+    public string Amount { get => _amount; private set => Set(ref _amount, value); }
+    /// <summary>How long it has gone unused, and what tells it apart from items like it.</summary>
+    public string Detail { get => _detail; private set => Set(ref _detail, value); }
+    /// <summary>The remaining figures, shown on pointing at the row.</summary>
+    public string Tip { get => _tip; private set => Set(ref _tip, value); }
+
+    public bool IsOpen
+    {
+        get => _isOpen;
+        set { if (Set(ref _isOpen, value) && value) opened(this); }
+    }
+
+    public void Update(ItemUsage item, Strings text)
+    {
+        IReadOnlyList<string> names = item switch
+        {
+            { Kind: ItemKind.Rest } => [text.AppItself(item.Names[0])],
+            { Names.Count: > 0 } => item.Names,
+            { Kind: ItemKind.Workbook } => [text.WorkbookNameUnknown],
+            _ => [text.UnnamedSession],
+        };
+        Name = names[0];
+        Others = names.Count > 1 ? $"+{names.Count - 1}" : "";
+        Amount = Strings.Bytes(item.CommittedBytes);
+
+        var unused = item.UnusedFor < TimeSpan.FromMinutes(1) ? text.InUse : text.UnusedFor(item.UnusedFor);
+        var origin = item.Kind switch
+        {
+            ItemKind.Session => item.Folder is null ? null : ProjectOf(item.Folder),
+            ItemKind.Workbook => item.HasNoWindow ? text.NoVisibleWindow : null,
+            ItemKind.Process => $"{text.ProcessId} {Key.Id}",
+            _ => null,
+        };
+        Detail = origin is null ? unused : $"{unused} · {origin}";
+        Tip = string.Join(Environment.NewLine,
+            string.Join(Environment.NewLine, names),
+            $"{text.Committed}: {Amount}",
+            $"{text.InRam}: {Strings.Bytes(item.InRamBytes)}",
+            $"{text.Cpu}: {text.Percent(item.CpuShare)}",
+            item.Kind == ItemKind.Session ? $"{text.Folder}: {item.Folder ?? text.Unknown}" : $"{text.ProcessId}: {Key.Id}");
+    }
+
+    /// <summary>The folder's own name, or the project's for a Claude worktree inside it.</summary>
+    private static string ProjectOf(string folder)
+    {
+        var worktree = folder.Replace('/', '\\').IndexOf(@"\.claude\worktrees\", StringComparison.OrdinalIgnoreCase);
+        var project = Path.TrimEndingDirectorySeparator(worktree > 0 ? folder[..worktree] : folder);
+        return Path.GetFileName(project) is { Length: > 0 } name ? name : project;
+    }
+}
+
+/// <summary>A line that stands for several items and lists them when opened.</summary>
+/// <param name="inner">A group listed after the items and counted in the amount.</param>
+public sealed class GroupRow(Action<ItemRow> opened, GroupRow? inner = null) : Observable
+{
+    private string _name = "", _amount = "";
+    private bool _isOpen, _isVisible;
+
+    public string Name { get => _name; private set => Set(ref _name, value); }
+    public string Amount { get => _amount; private set => Set(ref _amount, value); }
+    public bool IsVisible { get => _isVisible; private set => Set(ref _isVisible, value); }
+    public ObservableCollection<ItemRow> Items { get; } = [];
+    public GroupRow? Inner { get; } = inner;
+
+    public bool IsOpen
+    {
+        get => _isOpen;
+        set
+        {
+            // With nothing else to list, opening goes straight to the inner group.
+            if (Set(ref _isOpen, value) && value && Items.Count == 0 && Inner is not null) Inner.IsOpen = true;
+        }
+    }
+
+    /// <param name="innerBytes">What the inner group holds.</param>
+    public void Update(string name, IReadOnlyList<ItemUsage> items, Strings text, bool reorder, long innerBytes = 0)
+    {
+        Name = name;
+        Amount = Strings.Bytes(items.Sum(i => i.CommittedBytes) + innerBytes);
+        IsVisible = items.Count > 0 || Inner is { IsVisible: true };
+        Sync(Items, [.. items.OrderByDescending(i => i.CommittedBytes)], r => r.Key, i => i.Key,
+            i => new ItemRow(i.Key, opened), (r, i) => r.Update(i, text), reorder);
+    }
+}
+
+public sealed class AppRow : Observable
+{
+    private readonly Action<AppRow> _opened;
+    private string _name = "", _amount = "", _tip = "";
+    private double _bar;
+    private bool _isOpen, _hasUnused, _namesUnavailable;
+
+    public AppRow(string id, Action<AppRow> opened)
+    {
+        Id = id;
+        _opened = opened;
+        Started = new GroupRow(CloseOtherItems);
+        Rest = new GroupRow(CloseOtherItems, Started);
+    }
+
+    public string Id { get; }
+    public string Name { get => _name; private set => Set(ref _name, value); }
+    /// <summary>Unused memory.</summary>
+    public string Amount { get => _amount; private set => Set(ref _amount, value); }
+    public string Tip { get => _tip; private set => Set(ref _tip, value); }
+    /// <summary>Unused memory from 0 to 1, where 1 is the application with the most.</summary>
+    public double Bar { get => _bar; private set => Set(ref _bar, value); }
+    public bool HasUnused { get => _hasUnused; private set => Set(ref _hasUnused, value); }
+    public bool NamesUnavailable { get => _namesUnavailable; private set => Set(ref _namesUnavailable, value); }
+    public ObservableCollection<ItemRow> Unused { get; } = [];
+    /// <summary>Everything that is not an unused item, with started programs as its inner group.</summary>
+    public GroupRow Rest { get; }
+    public GroupRow Started { get; }
+
+    public bool IsOpen
+    {
+        get => _isOpen;
+        set
+        {
+            if (!Set(ref _isOpen, value) || !value) return;
+            if (Unused.Count == 0) Rest.IsOpen = true;
+            _opened(this);
+        }
+    }
+
+    /// <param name="mostUnused">The largest unused amount among the applications shown.</param>
+    public void Update(AppUsage app, long mostUnused, Strings text, bool reorder)
+    {
+        Name = app.Name;
+        NamesUnavailable = app.NamesUnavailable;
+        Amount = Strings.Bytes(app.UnusedBytes);
+        Tip = app.Name + Environment.NewLine + text.UnusedOf(app.UnusedBytes, app.CommittedBytes);
+        HasUnused = app.UnusedBytes > 0;
+        Bar = mostUnused > 0 ? (double)app.UnusedBytes / mostUnused : 0;
+        Sync(Unused, [.. app.Unused.OrderByDescending(i => i.CommittedBytes)], r => r.Key, i => i.Key,
+            i => new ItemRow(i.Key, CloseOtherItems), (r, i) => r.Update(i, text), reorder);
+        Started.Update(text.StartedPrograms, app.Started, text, reorder);
+        Rest.Update(text.EverythingElse, [.. app.RecentlyUsed], text, reorder, app.Started.Sum(i => i.CommittedBytes));
+    }
+
+    private void CloseOtherItems(ItemRow opened)
+    {
+        foreach (var item in Unused.Concat(Rest.Items).Concat(Started.Items))
+            if (item != opened) item.IsOpen = false;
+    }
+}
+
+public sealed class ChoiceRow(string id, string name, string figure, bool isChosen, Action<ChoiceRow> changed) : Observable
+{
+    private bool _isChosen = isChosen;
+
+    public string Id { get; } = id;
+    public string Name { get; } = name;
+    public string Figure { get; } = figure;
+    public bool IsChosen
+    {
+        get => _isChosen;
+        set { if (Set(ref _isChosen, value)) changed(this); }
+    }
+}

@@ -1,0 +1,149 @@
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using Aitasks.Core;
+using Forms = System.Windows.Forms;
+
+namespace Aitasks.Panel;
+
+public partial class App : Application
+{
+    private const string InstanceName = @"Local\aitasks-panel";
+    private static readonly TimeSpan OpenInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ClosedInterval = TimeSpan.FromSeconds(15);
+
+    private readonly UsageMonitor _monitor = UsageMonitor.ForThisComputer(Log.Write);
+    private readonly CancellationTokenSource _stop = new();
+    private EventWaitHandle? _showRequest;
+    private Forms.NotifyIcon? _tray;
+    private PanelModel _model = null!;
+    private PanelWindow _window = null!;
+    private bool _failing;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        _showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName, out var first);
+        if (!first)
+        {
+            // Already running: ask that instance to open its panel.
+            _showRequest.Set();
+            Shutdown();
+            return;
+        }
+        // A small, still panel gains nothing from the graphics card, whose driver costs memory.
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+        DispatcherUnhandledException += (_, error) => Log.Write(error.Exception);
+
+        var store = SettingsStore.ForThisUser();
+        var settings = store.Load();
+        _model = new PanelModel(settings, changed => Save(store, changed), _monitor.RunningApps);
+        _model.SelectionChanged += () => Refresh(reorder: false);
+        _window = new PanelWindow(_model);
+        CreateTrayIcon();
+
+        ThreadPool.RegisterWaitForSingleObject(_showRequest,
+            (_, _) => Dispatcher.BeginInvoke(OpenPanel), null, Timeout.Infinite, executeOnlyOnce: false);
+        Collect(openWhenReady: settings.Apps.Count == 0);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _stop.Cancel();
+        _tray?.Dispose();
+        _showRequest?.Dispose();
+        base.OnExit(e);
+    }
+
+    private void CreateTrayIcon()
+    {
+        using var icon = GetResourceStream(new Uri("aitasks.ico", UriKind.Relative)).Stream;
+        var menu = new Forms.ContextMenuStrip();
+        var open = menu.Items.Add("", null, (_, _) => OpenPanel());
+        var exit = menu.Items.Add("", null, (_, _) => Shutdown());
+        menu.Opening += (_, _) => (open.Text, exit.Text) = (_model.Text.Open, _model.Text.Exit);
+        _tray = new Forms.NotifyIcon
+        {
+            Icon = new System.Drawing.Icon(icon, Forms.SystemInformation.SmallIconSize),
+            Text = "aitasks",
+            ContextMenuStrip = menu,
+            Visible = true,
+        };
+        _tray.MouseClick += (_, click) =>
+        {
+            // Clicking the icon takes focus from an open panel, which has already closed it.
+            if (click.Button == Forms.MouseButtons.Left && !_window.ClosedJustNow) OpenPanel();
+        };
+    }
+
+    // Not a Task: an unexpected error must be logged and end the app, not silently stop the figures.
+    private async void Collect(bool openWhenReady)
+    {
+        while (!_stop.IsCancellationRequested)
+        {
+            await SampleAsync();
+            if (openWhenReady) OpenWithFigures();
+            else if (_window.IsVisible) Refresh(reorder: false);
+            openWhenReady = false;
+            try
+            {
+                await Task.Delay(_window.IsVisible ? OpenInterval : ClosedInterval, _stop.Token);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+    }
+
+    private void Save(SettingsStore store, Settings settings)
+    {
+        try
+        {
+            store.Save(settings);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write(e);
+            _tray?.ShowBalloonTip(5000, "aitasks", _model.Text.SettingsNotSaved, Forms.ToolTipIcon.Warning);
+        }
+    }
+
+    private async Task SampleAsync()
+    {
+        try
+        {
+            await Task.Run(_monitor.Sample);
+            _failing = false;
+        }
+        catch (Exception e)
+        {
+            // Keep trying; log a run of failures only once.
+            if (!_failing) Log.Write(e);
+            _failing = true;
+        }
+    }
+
+    private async void OpenPanel()
+    {
+        if (_window.IsVisible)
+        {
+            _window.Activate();
+            return;
+        }
+        await SampleAsync();
+        OpenWithFigures();
+    }
+
+    private void OpenWithFigures()
+    {
+        Refresh(reorder: true);
+        if (!_failing && _model.Selection.Count == 0) _model.Choose();
+        _window.Open();
+    }
+
+    private void Refresh(bool reorder)
+    {
+        if (_failing) _model.ShowUnavailable();
+        else _model.Show(_monitor.Report(_model.Selection), reorder);
+    }
+}

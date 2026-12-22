@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Aitasks.Core/Aitasks.Core.csproj" />
+    <Project Path="src/Aitasks.Panel/Aitasks.Panel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Aitasks.Tests/Aitasks.Tests.csproj" />
+  </Folder>
+</Solution>

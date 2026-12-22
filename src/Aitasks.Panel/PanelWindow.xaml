@@ -1,0 +1,371 @@
+<Window x:Class="Aitasks.Panel.PanelWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Aitasks.Panel"
+        Title="aitasks" Icon="aitasks.ico" Width="316" SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+        Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}"
+        FontFamily="/aitasks-panel;component/Fonts/#Pretendard" FontSize="14"
+        TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True" SnapsToDevicePixels="True">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False" />
+  </WindowChrome.WindowChrome>
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="WhenTrue" />
+
+    <!-- A slim scroll bar, because the standard one is wide for a narrow panel. -->
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="8" />
+      <Setter Property="MinWidth" Value="8" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Track x:Name="PART_Track" IsDirectionReversed="True">
+              <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False" /></Track.DecreaseRepeatButton>
+              <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False" /></Track.IncreaseRepeatButton>
+              <Track.Thumb>
+                <Thumb MinHeight="24">
+                  <Thumb.Template>
+                    <ControlTemplate TargetType="Thumb">
+                      <Border Background="Transparent"><Border Margin="1,0,3,0" CornerRadius="2" Background="{DynamicResource Outline}" /></Border>
+                    </ControlTemplate>
+                  </Thumb.Template>
+                </Thumb>
+              </Track.Thumb>
+            </Track>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Focus">
+      <Setter Property="Control.Template">
+        <Setter.Value>
+          <ControlTemplate>
+            <Rectangle Margin="1" RadiusX="4" RadiusY="4" StrokeThickness="2" Stroke="{DynamicResource Ink}" />
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="QuietText" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{DynamicResource Quiet}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="NameText" TargetType="TextBlock">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Stroke" TargetType="Path">
+      <Setter Property="Stroke" Value="{DynamicResource Quiet}" />
+      <Setter Property="StrokeThickness" Value="1.4" />
+      <Setter Property="StrokeStartLineCap" Value="Round" />
+      <Setter Property="StrokeEndLineCap" Value="Round" />
+      <Setter Property="StrokeLineJoin" Value="Round" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- A row that opens. Its content supplies the padding. -->
+    <Style x:Key="OpeningRow" TargetType="ToggleButton">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="Face" CornerRadius="5" Background="Transparent">
+              <ContentPresenter />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource Hover}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="IconButton" TargetType="Button">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+      <Setter Property="Width" Value="26" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Face" CornerRadius="4" Background="Transparent">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource Hover}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Share" TargetType="ProgressBar">
+      <Setter Property="Height" Value="4" />
+      <Setter Property="Maximum" Value="1" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ProgressBar">
+            <Grid>
+              <Border x:Name="PART_Track" />
+              <Border x:Name="PART_Indicator" CornerRadius="2" HorizontalAlignment="Left" Background="{DynamicResource Unused}" />
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Choice" TargetType="CheckBox">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Border x:Name="Face" CornerRadius="5" Background="Transparent" Padding="8,4">
+              <DockPanel>
+                <Border x:Name="Box" Width="15" Height="15" CornerRadius="3" BorderThickness="1"
+                        BorderBrush="{DynamicResource Outline}" Margin="0,0,8,0" VerticalAlignment="Center">
+                  <Path x:Name="Tick" Data="M2,5.5 L5,8.5 L11,2.5" Style="{StaticResource Stroke}"
+                        Stroke="{DynamicResource Surface}" HorizontalAlignment="Center" Visibility="Hidden" />
+                </Border>
+                <ContentPresenter VerticalAlignment="Center" />
+              </DockPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource Hover}" />
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Ink}" />
+                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Ink}" />
+                <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="LanguageItem" TargetType="ComboBoxItem">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBoxItem">
+            <Border x:Name="Face" Padding="10,5" Background="Transparent"><ContentPresenter /></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource Hover}" />
+                <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Language" TargetType="ComboBox">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="ItemContainerStyle" Value="{StaticResource LanguageItem}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton Style="{StaticResource OpeningRow}" Focusable="False" ClickMode="Press"
+                            IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                <StackPanel Orientation="Horizontal" Margin="6,3">
+                  <TextBlock Text="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}" />
+                  <Path Data="M0,0 L3.5,3.5 L7,0" Style="{StaticResource Stroke}" Margin="8,1,0,0" />
+                </StackPanel>
+              </ToggleButton>
+              <Popup x:Name="PART_Popup" Placement="Top" IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False">
+                <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
+                        MinWidth="{TemplateBinding ActualWidth}">
+                  <ItemsPresenter />
+                </Border>
+              </Popup>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <DataTemplate DataType="{x:Type local:ItemRow}">
+      <Border x:Name="Card" CornerRadius="5" Margin="0,0,0,1">
+        <StackPanel>
+          <ToggleButton Style="{StaticResource OpeningRow}" IsChecked="{Binding IsOpen}" ToolTip="{Binding Tip}"
+                        AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Tip}">
+            <DockPanel Margin="8,3">
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Amount}" Style="{StaticResource QuietText}" Margin="8,0,0,0" />
+              <!-- Left-aligned, so the count follows the name and stays when the name is cut. -->
+              <DockPanel HorizontalAlignment="Left">
+                <TextBlock x:Name="OtherNames" DockPanel.Dock="Right" Text="{Binding Others}" Style="{StaticResource QuietText}" Margin="6,0,0,0" />
+                <TextBlock x:Name="ItemName" Text="{Binding Name}" Style="{StaticResource NameText}" />
+              </DockPanel>
+            </DockPanel>
+          </ToggleButton>
+          <StackPanel x:Name="Details" Margin="8,0,8,6" Visibility="Collapsed">
+            <TextBlock Text="{Binding Detail}" TextTrimming="CharacterEllipsis" Style="{StaticResource QuietText}" />
+            <TextBlock Text="{Binding DataContext.Text.CheckBeforeClosing, RelativeSource={RelativeSource AncestorType=Window}}"
+                       Style="{StaticResource QuietText}" TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Others}" Value="">
+          <Setter TargetName="OtherNames" Property="Visibility" Value="Collapsed" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsOpen}" Value="True">
+          <Setter TargetName="Card" Property="Background" Value="{DynamicResource Hover}" />
+          <Setter TargetName="ItemName" Property="FontWeight" Value="SemiBold" />
+          <Setter TargetName="Details" Property="Visibility" Value="Visible" />
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:GroupRow}">
+      <StackPanel Visibility="{Binding IsVisible, Converter={StaticResource WhenTrue}}">
+        <ToggleButton Style="{StaticResource OpeningRow}" IsChecked="{Binding IsOpen}" AutomationProperties.Name="{Binding Name}">
+          <DockPanel Margin="8,3">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Amount}" Style="{StaticResource QuietText}" Margin="8,0,0,0" />
+            <TextBlock Text="{Binding Name}" Style="{StaticResource NameText}" Foreground="{DynamicResource Quiet}" />
+          </DockPanel>
+        </ToggleButton>
+        <StackPanel Margin="10,0,0,0" Visibility="{Binding IsOpen, Converter={StaticResource WhenTrue}}">
+          <ItemsControl ItemsSource="{Binding Items}" Focusable="False" />
+          <ContentControl Content="{Binding Inner}" Focusable="False" />
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:AppRow}">
+      <StackPanel>
+        <ToggleButton Style="{StaticResource OpeningRow}" IsChecked="{Binding IsOpen}" ToolTip="{Binding Tip}"
+                      AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Tip}" Margin="6,0">
+          <StackPanel Margin="8,5,8,7">
+            <DockPanel>
+              <Path x:Name="Chevron" DockPanel.Dock="Right" Data="M0,0 L3.5,3.5 L0,7" Width="8" Height="8" Margin="6,0,0,0" Style="{StaticResource Stroke}" />
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Amount}" Style="{StaticResource QuietText}" Margin="8,0,0,0" />
+              <TextBlock x:Name="AppName" Text="{Binding Name}" Style="{StaticResource NameText}" FontWeight="SemiBold" />
+            </DockPanel>
+            <ProgressBar x:Name="Bar" Value="{Binding Bar, Mode=OneWay}" Style="{StaticResource Share}" Margin="0,4,0,0" />
+          </StackPanel>
+        </ToggleButton>
+        <StackPanel x:Name="Body" Margin="6,0,6,4" Visibility="Collapsed">
+          <TextBlock Text="{Binding DataContext.Text.NamesUnavailable, RelativeSource={RelativeSource AncestorType=Window}}"
+                     Style="{StaticResource QuietText}" Margin="8,2" Visibility="{Binding NamesUnavailable, Converter={StaticResource WhenTrue}}" />
+          <ItemsControl ItemsSource="{Binding Unused}" Focusable="False" />
+          <ContentControl Content="{Binding Rest}" Focusable="False" />
+        </StackPanel>
+      </StackPanel>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding IsOpen}" Value="True">
+          <Setter TargetName="Body" Property="Visibility" Value="Visible" />
+          <Setter TargetName="Chevron" Property="Data" Value="M0,2 L3.5,5.5 L7,2" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding HasUnused}" Value="False">
+          <Setter TargetName="Bar" Property="Visibility" Value="Collapsed" />
+          <Setter TargetName="AppName" Property="FontWeight" Value="Normal" />
+          <Setter TargetName="AppName" Property="Foreground" Value="{DynamicResource Quiet}" />
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid Background="{DynamicResource Surface}" RenderOptions.ClearTypeHint="Enabled">
+    <!-- Usage -->
+    <DockPanel>
+      <DockPanel.Style>
+        <Style TargetType="DockPanel">
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding IsChoosing}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </DockPanel.Style>
+      <DockPanel DockPanel.Dock="Top" Margin="14,10,14,6">
+        <TextBlock DockPanel.Dock="Right" Text="{Binding Summary}" Style="{StaticResource QuietText}" />
+        <TextBlock Text="{Binding Headline}" ToolTip="{Binding HeadlineTip}" AutomationProperties.HelpText="{Binding HeadlineTip, TargetNullValue=''}" FontSize="16" FontWeight="SemiBold" />
+      </DockPanel>
+      <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" Margin="0,4,0,0" Padding="14,3,8,3">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Click="OnChoose" Style="{StaticResource IconButton}" VerticalAlignment="Center"
+                  Visibility="{Binding HasFigures, Converter={StaticResource WhenTrue}}"
+                  ToolTip="{Binding Text.Options}" AutomationProperties.Name="{Binding Text.Options}">
+            <Path Data="M1,4 H5.5 M9.5,4 H13 M1,10 H3.5 M7.5,10 H13 M7.5,2 A2,2 0 1 0 7.5,6 A2,2 0 1 0 7.5,2 M5.5,8 A2,2 0 1 0 5.5,12 A2,2 0 1 0 5.5,8"
+                  Style="{StaticResource Stroke}" />
+          </Button>
+          <TextBlock Text="{Binding ComputerRam}" ToolTip="{Binding ComputerRamTip}" AutomationProperties.HelpText="{Binding ComputerRamTip, TargetNullValue=''}"
+                     HorizontalAlignment="Left" Style="{StaticResource QuietText}" TextWrapping="Wrap" />
+        </DockPanel>
+      </Border>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel>
+          <TextBlock Text="{Binding Text.NoneRunning}" Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="14,4"
+                     Visibility="{Binding NoneRunning, Converter={StaticResource WhenTrue}}" />
+          <ItemsControl ItemsSource="{Binding Apps}" Focusable="False" />
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+
+    <!-- Choosing applications -->
+    <DockPanel Visibility="{Binding IsChoosing, Converter={StaticResource WhenTrue}}">
+      <DockPanel DockPanel.Dock="Top" Margin="14,8,14,4" MinHeight="24">
+        <TextBlock DockPanel.Dock="Right" Text="{Binding Selected}" Style="{StaticResource QuietText}" />
+        <Button Click="OnBack" Style="{StaticResource IconButton}" Margin="-8,0,2,0"
+                Visibility="{Binding CanGoBack, Converter={StaticResource WhenTrue}}"
+                ToolTip="{Binding Text.Back}" AutomationProperties.Name="{Binding Text.Back}">
+          <Path Data="M4,0 L0,4 L4,8" Style="{StaticResource Stroke}" />
+        </Button>
+        <TextBlock Text="{Binding Text.Applications}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+      </DockPanel>
+      <Border DockPanel.Dock="Top" Margin="14,2,14,4" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="4">
+        <Grid>
+          <TextBlock Text="{Binding Text.SearchApplications}" Foreground="{DynamicResource Quiet}" Margin="8,4" IsHitTestVisible="False">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Search}" Value=""><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+          <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Background="Transparent"
+                   Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" BorderThickness="0" Padding="5,4"
+                   AutomationProperties.Name="{Binding Text.SearchApplications}" />
+        </Grid>
+      </Border>
+      <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" Margin="0,4,0,0" Padding="14,3,8,3">
+        <DockPanel>
+          <ComboBox DockPanel.Dock="Right" Style="{StaticResource Language}" ItemsSource="{Binding Languages}"
+                    SelectedIndex="{Binding LanguageIndex}" AutomationProperties.Name="{Binding Text.Language}" />
+          <TextBlock Text="{Binding Text.Language}" Style="{StaticResource QuietText}" />
+        </DockPanel>
+      </Border>
+      <TextBlock DockPanel.Dock="Top" Text="{Binding Text.NoMatches}" Style="{StaticResource QuietText}" Margin="14,6"
+                 Visibility="{Binding HasNoMatches, Converter={StaticResource WhenTrue}}" />
+      <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="312" Focusable="False">
+        <ItemsControl ItemsSource="{Binding Choices}" Focusable="False" Margin="6,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type local:ChoiceRow}">
+              <CheckBox IsChecked="{Binding IsChosen}" Style="{StaticResource Choice}" AutomationProperties.Name="{Binding Name}">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Figure}" Style="{StaticResource QuietText}" Margin="8,0,0,0" />
+                  <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" Style="{StaticResource NameText}" />
+                </DockPanel>
+              </CheckBox>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</Window>

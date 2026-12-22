@@ -2,3 +2,7 @@
 /.agents/skills/
 /.claude/skills/
 /.sjskills/
+
+bin/
+obj/
+TestResults/

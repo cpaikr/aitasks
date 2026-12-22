@@ -1,0 +1,161 @@
+using System.Globalization;
+using Aitasks.Core;
+
+namespace Aitasks.Panel;
+
+/// <summary>All text shown to the user, in one language.</summary>
+public abstract class Strings
+{
+    public static Strings For(LanguageChoice choice) => choice switch
+    {
+        LanguageChoice.English => new English(),
+        LanguageChoice.Korean => new Korean(),
+        _ => CultureInfo.InstalledUICulture.TwoLetterISOLanguageName == "ko"
+            || CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ko" ? new Korean() : new English(),
+    };
+
+    public abstract string NothingUnused { get; }
+    public abstract string FiguresUnavailable { get; }
+    public abstract string FiguresUnavailableHelp { get; }
+    public abstract string NotRunning { get; }
+    public abstract string Unknown { get; }
+    public abstract string NoneRunning { get; }
+    public abstract string EverythingElse { get; }
+    public abstract string StartedPrograms { get; }
+    public abstract string Committed { get; }
+    public abstract string InRam { get; }
+    public string Cpu => "CPU";
+    public abstract string ProcessId { get; }
+    public abstract string Folder { get; }
+    public abstract string InUse { get; }
+    public abstract string UnnamedSession { get; }
+    public abstract string WorkbookNameUnknown { get; }
+    public abstract string NoVisibleWindow { get; }
+    public abstract string NamesUnavailable { get; }
+    public abstract string CheckBeforeClosing { get; }
+    public abstract string Applications { get; }
+    public abstract string SearchApplications { get; }
+    public abstract string NoMatches { get; }
+    public abstract string Back { get; }
+    public abstract string Options { get; }
+    public abstract string Language { get; }
+    public abstract string SameAsWindows { get; }
+    public abstract string SettingsNotSaved { get; }
+    public abstract string Open { get; }
+    public abstract string Exit { get; }
+
+    public abstract string UnusedAmount(long bytes);
+    public abstract string UnusedItems(int count);
+    public abstract string CountingSince(DateTimeOffset time);
+    public abstract string UnusedFor(TimeSpan time);
+    public abstract string UnusedOf(long unused, long total);
+    public abstract string RamAmounts(SystemMemory memory);
+    public abstract string AppItself(string app);
+    public abstract string Selected(int count);
+    public abstract string Duration(TimeSpan time);
+
+    public static string RamShare(SystemMemory m) =>
+        "RAM " + (100.0 * m.UsedBytes / m.TotalBytes).ToString("0", CultureInfo.InvariantCulture) + "%";
+
+    /// <summary>1 MB is 1,048,576 bytes, as in Task Manager.</summary>
+    public static string Bytes(long bytes)
+    {
+        var megabytes = bytes / 1048576.0;
+        return megabytes >= 999.5
+            ? (megabytes / 1024).ToString("0.0", CultureInfo.InvariantCulture) + " GB"
+            : megabytes.ToString("0", CultureInfo.InvariantCulture) + " MB";
+    }
+
+    public string Percent(double? share) => share switch
+    {
+        null => Unknown,
+        > 0.0005 and < 0.01 => (share.Value * 100).ToString("0.0", CultureInfo.InvariantCulture) + "%",
+        _ => (share.Value * 100).ToString("0", CultureInfo.InvariantCulture) + "%",
+    };
+
+    private sealed class English : Strings
+    {
+        public override string NothingUnused => "Nothing unused";
+        public override string FiguresUnavailable => "Figures unavailable";
+        public override string FiguresUnavailableHelp => "Windows did not return the process list. Trying again.";
+        public override string NotRunning => "Not running";
+        public override string Unknown => "Unknown";
+        public override string NoneRunning => "None of your applications are running";
+        public override string EverythingElse => "Everything else";
+        public override string StartedPrograms => "Started programs";
+        public override string Committed => "Committed";
+        public override string InRam => "In RAM";
+        public override string ProcessId => "Process ID";
+        public override string Folder => "Folder";
+        public override string InUse => "In use";
+        public override string UnnamedSession => "Unnamed session";
+        public override string WorkbookNameUnknown => "Workbook name unknown";
+        public override string NoVisibleWindow => "No visible window";
+        public override string NamesUnavailable => "Some names are unavailable";
+        public override string AppItself(string app) => $"{app} app";
+        public override string CheckBeforeClosing => "Check for running or unsaved work first";
+        public override string Applications => "Applications";
+        public override string SearchApplications => "Search running applications";
+        public override string NoMatches => "No running application matches.";
+        public override string Back => "Back";
+        public override string Options => "Applications and language";
+        public override string Language => "Language";
+        public override string SameAsWindows => "Same as Windows";
+        public override string SettingsNotSaved => "Your choices could not be saved. They apply until aitasks closes.";
+        public override string Open => "Open aitasks";
+        public override string Exit => "Exit";
+        public override string UnusedAmount(long bytes) => $"{Bytes(bytes)} unused";
+        public override string UnusedItems(int count) => (count == 1 ? "1 item" : $"{count} items") + " unused for over an hour";
+        public override string CountingSince(DateTimeOffset time) => $"Counting since {time.LocalDateTime:HH:mm}";
+        public override string UnusedFor(TimeSpan time) => $"Unused for {Duration(time)}";
+        public override string UnusedOf(long unused, long total) => $"{Bytes(unused)} of {Bytes(total)} unused";
+        public override string RamAmounts(SystemMemory m) => $"{Gigabytes(m.UsedBytes)} of {Gigabytes(m.TotalBytes)} GB";
+        public override string Selected(int count) => $"{count} selected";
+        public override string Duration(TimeSpan t) =>
+            t.TotalDays >= 1 ? $"{(int)t.TotalDays}d {t.Hours}h" : t.TotalHours >= 1 ? $"{t.Hours}h {t.Minutes:00}m" : $"{t.Minutes}m";
+    }
+
+    private sealed class Korean : Strings
+    {
+        public override string NothingUnused => "미사용 항목 없음";
+        public override string FiguresUnavailable => "수치를 읽을 수 없음";
+        public override string FiguresUnavailableHelp => "Windows에서 프로세스 목록을 받지 못했습니다. 다시 시도합니다.";
+        public override string NotRunning => "실행 중 아님";
+        public override string Unknown => "알 수 없음";
+        public override string NoneRunning => "선택한 앱이 실행 중이 아닙니다";
+        public override string EverythingElse => "그 외";
+        public override string StartedPrograms => "실행한 프로그램";
+        public override string Committed => "커밋됨";
+        public override string InRam => "RAM";
+        public override string ProcessId => "프로세스 ID";
+        public override string Folder => "폴더";
+        public override string InUse => "사용 중";
+        public override string UnnamedSession => "이름 없는 세션";
+        public override string WorkbookNameUnknown => "통합 문서 이름 알 수 없음";
+        public override string NoVisibleWindow => "표시된 창 없음";
+        public override string NamesUnavailable => "일부 이름을 읽을 수 없음";
+        public override string AppItself(string app) => $"{app} 앱";
+        public override string CheckBeforeClosing => "닫기 전에 작업과 저장 여부를 확인하세요";
+        public override string Applications => "앱";
+        public override string SearchApplications => "실행 중인 앱 검색";
+        public override string NoMatches => "일치하는 앱이 없습니다.";
+        public override string Back => "뒤로";
+        public override string Options => "앱 및 언어 설정";
+        public override string Language => "언어";
+        public override string SameAsWindows => "Windows와 동일";
+        public override string SettingsNotSaved => "설정을 저장하지 못했습니다. aitasks를 종료하기 전까지만 적용됩니다.";
+        public override string Open => "aitasks 열기";
+        public override string Exit => "종료";
+        public override string UnusedAmount(long bytes) => $"미사용 {Bytes(bytes)}";
+        public override string UnusedItems(int count) => $"{count}개 항목이 1시간 넘게 미사용";
+        public override string CountingSince(DateTimeOffset time) => $"{time.LocalDateTime:HH:mm}부터 측정";
+        public override string UnusedFor(TimeSpan time) => $"{Duration(time)} 동안 미사용";
+        public override string UnusedOf(long unused, long total) => $"{Bytes(total)} 중 {Bytes(unused)} 미사용";
+        public override string RamAmounts(SystemMemory m) => $"{Gigabytes(m.TotalBytes)} GB 중 {Gigabytes(m.UsedBytes)} GB 사용";
+        public override string Selected(int count) => $"{count}개 선택";
+        public override string Duration(TimeSpan t) =>
+            t.TotalDays >= 1 ? $"{(int)t.TotalDays}일 {t.Hours}시간" : t.TotalHours >= 1 ? $"{t.Hours}시간 {t.Minutes}분" : $"{t.Minutes}분";
+    }
+
+    private static string Gigabytes(long bytes) => (bytes / 1073741824.0).ToString("0.0", CultureInfo.InvariantCulture);
+}

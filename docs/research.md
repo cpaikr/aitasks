@@ -1,7 +1,8 @@
 # Research
 
-Findings from 2026-12-22. Process observations come from a Mac and **have not
-been confirmed on Windows**.
+Findings from 2026-12-22. The first process observations came from a Mac. The
+[Windows check](#windows-check) followed on the same day and takes precedence
+where they differ.
 
 ## Existing tools
 
@@ -34,9 +35,7 @@ helpers. No reliable link between a chat and its RAM was found.
 
 ## Excel
 
-Not yet tested. Separate instances should each have an `EXCEL.EXE` process,
-while workbooks opened normally usually share one. Window titles or Excel's
-automation interface may supply workbook names.
+Tested on Windows only. See the [Windows check](#excel-on-windows).
 
 ## Memory figures
 
@@ -54,3 +53,82 @@ shows the same effect on Windows. It reports idle sessions leaving helper
 processes running, with 33 GB of resident memory on a 28 GB computer. A log line
 from the same day puts the footprint at 5.4 GB against 31.6 GB resident. The
 issue was closed for inactivity, so check whether the problem still occurs.
+
+## Windows check
+
+One Windows 11 PC with 16 GB of RAM and 18 logical CPUs, under memory pressure
+(about 1.3 GB free) while builds ran in some Claude sessions. All figures are
+from a single 10-second sample.
+
+### Collecting the figures
+
+One `NtQuerySystemInformation` call returned private working set, committed
+memory, CPU time, start time and parent for all 465 processes in about 64 ms,
+without opening each process. A process ID with its start time identifies a
+process reliably.
+
+### Private working set hides paged-out memory
+
+| `claude.exe`, 44 processes | Total |
+|---|---|
+| Private working set | 2,074 MB |
+| Committed private memory | 6,176 MB |
+| Full working set | 7,061 MB |
+
+Private working set counts only what is in RAM now. When memory is short,
+Windows compresses or pages out idle processes, so their figure falls although
+they still hold the memory. Individual idle sessions showed 27 to 82 MB in RAM
+against 204 to 253 MB committed. Committed memory also includes memory that was
+reserved for use but never touched, so it is not a RAM figure.
+
+### Claude on Windows
+
+- The desktop app is a Store package. Sessions run a separate `claude.exe` from
+  the user's roaming app data folder, as descendants of the app. Both paths
+  contain a version number.
+- All 14 session files matched a running process. `procStart` is a Windows file
+  time in UTC and equalled the process start time exactly.
+- Several sessions had a second `claude.exe` beneath them. Attribute it to the
+  parent session.
+- `status` was `idle` or `busy`. Idle sessions used at most 0.05% of total CPU
+  themselves. One session marked idle used 0.16% including its helpers.
+- Programs started by sessions matter: with compilers and shells included, the
+  Claude tree rose from 44 to 117 processes and from 7% to 17% of total CPU.
+
+### ChatGPT on Windows
+
+ChatGPT is the Store package `OpenAI.Codex`, with `ChatGPT.exe` as its main
+program. The app was not running, so its process layout and the shared `codex`
+process are **not confirmed on Windows**. Two of its background programs, a
+Chrome extension host and a sandbox service, were running without it.
+
+### Excel on Windows
+
+- Two instances created through automation each had their own `EXCEL.EXE`.
+- Each open workbook had its own top-level `XLMAIN` window with the workbook name
+  in the title. An instance also has other `XLMAIN` windows, titled only `Excel`
+  or untitled, to ignore.
+- An `EXCEL7` child does not mark a workbook, as first thought. Windows titled
+  only `Excel` had one, and a hidden window with a workbook title did not. Only
+  the title is used.
+- Checked on 22 December 2026 with files opened by `excel.exe /x`: two workbooks
+  in one instance and one in another were named correctly. While a file is still
+  loading, its window is titled only `Excel`.
+- Two instances already running had been started by automation hours earlier and
+  had no visible window. One had a document title in a hidden window. Such
+  instances use memory without appearing on the taskbar. Whether they are still
+  needed cannot be told from the process.
+- Protected View is untested, because it is turned off on this PC.
+
+### Cost of the monitor
+
+First working build, Release, same PC, about 240 processes in the login session:
+
+| | Result |
+|---|---|
+| One sample of every process | about 9 ms of CPU |
+| Closed, sampling every 15 seconds | 0.2% of one core over a minute, 43 MB committed |
+| Shortly after opening, refreshing every 2 seconds | about 4% of one core, 55 MB committed |
+
+Drawing in software instead of on the graphics card cut committed memory after
+opening from 132 MB to 55 MB. The runs were short, so check for growth over days.

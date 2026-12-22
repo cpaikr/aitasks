@@ -14,17 +14,34 @@
 - **Shared data:** the window and the command use the same collector, so they
   report the same figures.
 - **Monitoring only at first:** the first version cannot close anything.
-- **Memory figure:** private working set, which leaves out shared memory. Adding
-  up full working sets counts shared memory repeatedly. See the
-  [measurement](docs/research.md#memory-figures).
+- **Memory figures:** show private working set as "in RAM" and committed private
+  memory as "committed". Private working set leaves out
+  [shared memory](docs/research.md#memory-figures) but makes idle processes look
+  small [when RAM is short](docs/research.md#private-working-set-hides-paged-out-memory).
+- **Started programs:** count programs an application starts, such as compilers
+  run by a Claude session, but show them separately from its own processes.
+- **Collection:** collect continuously in the tray, because history and unused
+  time need it.
+- **Agent visibility:** agents see only the selected applications.
+- **UI framework:** WPF.
+- **Window:** a small, compact panel that opens from the tray icon and closes when
+  the user clicks away. It leads with what holds memory while unused. See the
+  [design](docs/design.md).
+- **Language:** English and Korean, following the Windows language, with a
+  setting to change it.
 
 ## First version
+
+Steps 1 to 3 are built. In step 3, RAM history is collected but no longer shown
+in the panel, and CPU history is not built. Decide with step 5 whether agents
+need it; otherwise remove it. Step 4 is built. Step 5 remains.
 
 1. **Choose applications.** List running applications with a checkbox and a
    search field. Remember the selection by application identity rather than
    process ID or full path, because both change after a restart or update.
-2. **Show usage.** For each selected application, show total RAM and CPU, with
-   its processes underneath, sortable by either figure.
+2. **Show usage.** For each selected application, show unused memory, with
+   its items underneath, largest first. The total, RAM and CPU appear on pointing
+   at a row.
 3. **Show activity.** Show how long each process has gone without meaningful
    CPU use, and a short history of RAM and CPU.
 4. **Add detail where available.** Start with two adapters:
@@ -32,8 +49,10 @@
    - Excel: open workbooks for each separate instance.
 5. **Serve agents.** Return the selection and the same figures as JSON.
 
-The monitor must itself stay light. Set a RAM and CPU budget once the first
-working build can be measured.
+The monitor must itself stay light. The first build uses
+[about 45 to 55 MB](docs/research.md#cost-of-the-monitor) and almost no CPU while
+the panel is closed. Proposed budget: 75 MB committed, and 0.5% of one core while
+closed.
 
 ### Limits to show honestly
 
@@ -59,14 +78,9 @@ In rough order, each depending on what daily use shows:
 5. **Longer history:** trends over days, to find slow memory growth.
 6. **macOS:** only if monitoring the Mac becomes a real need.
 
-## Open questions
-
-- Should agents see every running application, or only the selected ones?
-- Should the figures be collected continuously in the tray, or only while the
-  window is open? History and unused time need continuous collection.
-
 ## Next action
 
-On the Windows machine, record how Claude, ChatGPT and separate Excel instances
-appear as processes, and confirm that the Claude session files exist there.
-Update [docs/research.md](docs/research.md), then build steps 1 and 2.
+The [Windows check](docs/research.md#windows-check) is done for Claude and Excel.
+The panel follows the [design](docs/design.md). Build
+the agent command. Record ChatGPT's processes the next
+time it is running.
