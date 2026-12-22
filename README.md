@@ -3,9 +3,9 @@
 A Windows monitor for the RAM and CPU used by the applications you choose. You
 view it in a small tray panel, and AI agents read the same data through a command.
 
-**Status:** early. The tray panel works: choose applications and see their live
-memory, CPU and unused time. Claude sessions and Excel workbooks appear by name;
-other applications list plain processes. The command for agents is not built yet.
+**Status:** early. The tray panel and the command for agents work: choose
+applications and see their live memory, CPU and unused time. Claude sessions and
+Excel workbooks appear by name; other applications list plain processes.
 
 ## Run
 
@@ -23,6 +23,20 @@ Choices are saved in `%LOCALAPPDATA%\aitasks\settings.json`, and errors in
 
 Run the tests with `dotnet test`.
 
+## Use from an AI agent
+
+`aitasks --json` prints what the panel shows, for the applications chosen there.
+The tray app must be running, because it collects the figures. Build the command
+into a folder of your choice and add that folder to `PATH`:
+
+```powershell
+dotnet publish src/Aitasks.Command -c Release -o "$HOME\Tools\aitasks"
+```
+
+Then copy [skills/aitasks](skills/aitasks/SKILL.md), which explains the figures,
+into your agent's skills folder, such as `~/.claude/skills`. The output contains
+session names, folders and workbook names, and the agent sends what it reads to
+its AI provider.
 
 ## Why
 
@@ -52,6 +66,7 @@ An application without an adapter is still fully monitored.
 
 - [PLAN.md](PLAN.md): decisions, first version, future direction, next action
 - [docs/design.md](docs/design.md): how the panel looks and behaves
+- [skills/aitasks/SKILL.md](skills/aitasks/SKILL.md): what the command's figures mean
 - [docs/research.md](docs/research.md): existing tools and what we measured
 - [AGENTS.md](AGENTS.md): rules for people and agents changing this repository
 

@@ -10,7 +10,9 @@
 - **Stack:** a C#/.NET tray app, for direct access to Windows process, window
   and Excel information.
 - **Agent interface:** a command, `aitasks --json`, with a short skill that
-  explains it. Add an MCP server only if the command proves insufficient.
+  explains it. The command asks the running tray app over a named pipe that only
+  the same Windows user can open. Add an MCP server only if the command proves
+  insufficient.
 - **Shared data:** the window and the command use the same collector, so they
   report the same figures.
 - **Monitoring only at first:** the first version cannot close anything.
@@ -20,8 +22,8 @@
   small [when RAM is short](docs/research.md#private-working-set-hides-paged-out-memory).
 - **Started programs:** count programs an application starts, such as compilers
   run by a Claude session, but show them separately from its own processes.
-- **Collection:** collect continuously in the tray, because history and unused
-  time need it.
+- **Collection:** collect continuously in the tray, because unused time
+  needs it.
 - **Agent visibility:** agents see only the selected applications.
 - **UI framework:** WPF.
 - **Window:** a small, compact panel that opens from the tray icon and closes when
@@ -32,9 +34,8 @@
 
 ## First version
 
-Steps 1 to 3 are built. In step 3, RAM history is collected for each process but
-no longer shown in the panel, and CPU history is not built. Decide with step 5 whether agents
-need it; otherwise remove it. Step 4 is built. Step 5 remains.
+All five steps are built, except the short history in step 3. Neither the panel nor
+agents use it, so it was removed.
 
 1. **Choose applications.** List running applications with a checkbox and a
    search field. Remember the selection by application identity rather than
@@ -81,6 +82,6 @@ In rough order, each depending on what daily use shows:
 ## Next action
 
 The [Windows check](docs/research.md#windows-check) is done for Claude and Excel.
-The panel follows the [design](docs/design.md). Build
-the agent command. Record ChatGPT's processes the next
-time it is running.
+The panel follows the [design](docs/design.md). Use the panel and the command
+daily, and choose the next step from what that shows. Record ChatGPT's processes
+the next time it is running.

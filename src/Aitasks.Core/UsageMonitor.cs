@@ -2,7 +2,7 @@ namespace Aitasks.Core;
 
 /// <summary>
 /// Collects samples and reports on them. Every process is followed, not only the chosen ones,
-/// so that a newly chosen application already has its unused time and history.
+/// so that a newly chosen application already has its unused time.
 /// </summary>
 public sealed class UsageMonitor(
     Func<IReadOnlyList<ProcessSample>> takeSnapshot,
@@ -188,15 +188,14 @@ public sealed class UsageMonitor(
             processes.Sum(p => p.CommittedBytes),
             processes.Sum(p => p.InRamBytes),
             cpu.Contains(null) ? null : cpu.Sum(),
-            lastUsed < now ? now - lastUsed : TimeSpan.Zero,
-            []);
+            lastUsed < now ? now - lastUsed : TimeSpan.Zero);
     }
 
     private ItemUsage ProcessItem(ProcessSample process, DateTimeOffset now)
     {
         var activity = _activity[process.Key];
         return new ItemUsage(process.Key, ItemKind.Process, [process.ImageName], null, process.CommittedBytes,
-            process.InRamBytes, activity.CpuShare, now - activity.LastUsed, activity.InRamHistory);
+            process.InRamBytes, activity.CpuShare, now - activity.LastUsed);
     }
 
     private static List<ItemUsage> Sorted(IEnumerable<ItemUsage> items) =>

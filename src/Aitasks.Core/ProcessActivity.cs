@@ -9,15 +9,11 @@ internal sealed class ProcessActivity
     /// </summary>
     public static readonly TimeSpan MeaningfulCpu = TimeSpan.FromMilliseconds(600);
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
-    public static readonly TimeSpan HistoryStep = TimeSpan.FromMinutes(1);
-    public const int HistoryLength = 8 * 60;
 
-    private readonly Queue<long> _inRam = new();
     private DateTimeOffset _windowStart;
     private TimeSpan _windowCpu;
     private DateTimeOffset _previousTime;
     private TimeSpan _previousCpu;
-    private DateTimeOffset _nextHistory;
 
     /// <param name="previousSample">
     /// When processes were last listed, or null the first time. A process missing from that list
@@ -25,7 +21,7 @@ internal sealed class ProcessActivity
     /// </param>
     public ProcessActivity(ProcessSample sample, DateTimeOffset now, DateTimeOffset? previousSample)
     {
-        LastUsed = _nextHistory = now;
+        LastUsed = now;
         _windowStart = _previousTime = previousSample ?? now;
         _windowCpu = _previousCpu = previousSample is null ? sample.Cpu : TimeSpan.Zero;
         Observe(sample, now);
@@ -39,8 +35,6 @@ internal sealed class ProcessActivity
 
     /// <summary>Share of the whole computer's CPU, from 0 to 1, or null at the first sample of all.</summary>
     public double? CpuShare { get; private set; }
-
-    public IReadOnlyList<long> InRamHistory => [.. _inRam];
 
     public void Observe(ProcessSample sample, DateTimeOffset now)
     {
@@ -59,14 +53,5 @@ internal sealed class ProcessActivity
             _windowStart = now;
             _windowCpu = sample.Cpu;
         }
-        RecordHistory(sample, now);
-    }
-
-    private void RecordHistory(ProcessSample sample, DateTimeOffset now)
-    {
-        if (now < _nextHistory) return;
-        _nextHistory = now + HistoryStep;
-        _inRam.Enqueue(sample.InRamBytes);
-        if (_inRam.Count > HistoryLength) _inRam.Dequeue();
     }
 }

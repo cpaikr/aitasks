@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Aitasks.Command/Aitasks.Command.csproj" />
     <Project Path="src/Aitasks.Core/Aitasks.Core.csproj" />
     <Project Path="src/Aitasks.Panel/Aitasks.Panel.csproj" />
   </Folder>

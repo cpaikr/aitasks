@@ -156,13 +156,6 @@ public class UsageMonitorTests
     }
 
     [Fact]
-    public void History_keeps_one_value_a_minute_for_eight_hours()
-    {
-        for (var i = 0; i < 500 * 2; i++) After(TimeSpan.FromSeconds(30), Process(1, 0, "a.exe"));
-        Assert.Equal(480, Usage().Items.Single().InRamHistory.Count);
-    }
-
-    [Fact]
     public void Running_applications_report_what_choosing_them_would_show()
     {
         After(TimeSpan.Zero, Process(1, 0, "a.exe", 100), Process(2, 1, "a.exe", 50), Process(3, 1, "helper.exe", 40));
@@ -186,7 +179,6 @@ public class UsageMonitorTests
         Assert.Equal(667, usage.CommittedBytes);
         // The application reported this itself, so it holds from before collection began.
         Assert.Equal(TimeSpan.FromHours(3), usage.Items[0].UnusedFor);
-        Assert.Empty(usage.Items[1].InRamHistory);
     }
 
     [Fact]
