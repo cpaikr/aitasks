@@ -7,11 +7,6 @@
   monitoring to a fixed list.
 - There are two ways in: a visual interface for the user and an interface for
   AI agents.
-
-## Proposed
-
-These are recommendations awaiting the owner's confirmation.
-
 - **Stack:** a C#/.NET tray app, for direct access to Windows process, window
   and Excel information.
 - **Agent interface:** a command, `aitasks --json`, with a short skill that
