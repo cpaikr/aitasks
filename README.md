@@ -34,3 +34,7 @@ An application without an adapter is still fully monitored.
 - [PLAN.md](PLAN.md): decisions, first version, future direction, next action
 - [docs/research.md](docs/research.md): existing tools and what we measured
 - [AGENTS.md](AGENTS.md): rules for people and agents changing this repository
+
+## License
+
+Elastic License 2.0. See [LICENSE.md](LICENSE.md).
