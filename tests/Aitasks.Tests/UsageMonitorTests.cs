@@ -88,6 +88,21 @@ public class UsageMonitorTests
     }
 
     [Theory]
+    [InlineData(2)]
+    [InlineData(-2)]
+    public void Moving_the_clock_does_not_change_how_long_an_idle_session_has_been_idle(int hours)
+    {
+        _adapter.Items[Key(1)] = new ItemDetails(ItemKind.Session, ["Session"], null, ReportedState.Idle, _clock.Now - TimeSpan.FromMinutes(10));
+        After(TimeSpan.Zero, Process(1, 0, "a.exe"));
+        _clock.Moved = TimeSpan.FromHours(hours);
+        for (var minutes = 11; minutes <= 12; minutes++)
+        {
+            After(TimeSpan.FromMinutes(1), Process(1, 0, "a.exe"));
+            Assert.Equal(TimeSpan.FromMinutes(minutes), Usage().Items.Single().UnusedFor);
+        }
+    }
+
+    [Theory]
     [InlineData(1, false)]
     [InlineData(80, true)]
     public void Small_wakeups_across_a_long_gap_are_not_use(double cpuSeconds, bool used)

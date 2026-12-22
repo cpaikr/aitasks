@@ -23,8 +23,13 @@ public sealed class UsageMonitor(
 
     /// <param name="Time">Unaffected by changes to the computer's clock. Every duration uses it.</param>
     /// <param name="ClockTime">What the clock said, for comparing with times from elsewhere.</param>
+    /// <param name="Idle">When items became idle, for those whose application says so.</param>
     private sealed record State(DateTimeOffset Time, DateTimeOffset ClockTime, DateTimeOffset Since, SystemMemory Memory, ProcessTree Tree,
-        IReadOnlyDictionary<ProcessKey, ItemDetails> Details, IReadOnlyList<IAppAdapter> Incomplete);
+        IReadOnlyDictionary<ProcessKey, ItemDetails> Details, IReadOnlyDictionary<ProcessKey, IdleStart> Idle, IReadOnlyList<IAppAdapter> Incomplete);
+
+    /// <param name="Reported">The application's own time, from the computer's clock.</param>
+    /// <param name="Time">The same moment as in <see cref="State.Time"/>.</param>
+    private readonly record struct IdleStart(DateTimeOffset Reported, DateTimeOffset Time);
 
     public static UsageMonitor ForThisComputer(Action<Exception>? adapterFailed = null) =>
         new(ProcessSnapshot.Take, SystemMemory.Read, new ProgramInfo(), TimeProvider.System,
@@ -50,7 +55,17 @@ public sealed class UsageMonitor(
                 }
                 foreach (var ended in _activity.Keys.Where(k => !running.Contains(k)).ToList()) _activity.Remove(ended);
                 programs.Forget(running);
-                _state = new State(now, clockTime, began.Time, memory, new ProcessTree(samples, programs), details, incomplete);
+                var idle = new Dictionary<ProcessKey, IdleStart>();
+                foreach (var (key, item) in details)
+                {
+                    if (item is not { State: ReportedState.Idle, IdleSince: { } reported }) continue;
+                    // Convert each reported time once. Doing it again after the clock has moved
+                    // would add the change to the idle time.
+                    idle[key] = _state is not null && _state.Idle.TryGetValue(key, out var known) && known.Reported == reported
+                        ? known
+                        : new IdleStart(reported, now - (clockTime - reported));
+                }
+                _state = new State(now, clockTime, began.Time, memory, new ProcessTree(samples, programs), details, idle, incomplete);
             }
         }
     }
@@ -149,11 +164,10 @@ public sealed class UsageMonitor(
         var details = state.Details[key];
         // An item can report itself idle while something it started is still working.
         var seen = processes.Concat(started).Max(p => _activity[p.Key].LastSeenUse);
-        var idleSince = state.Time - (state.ClockTime - details.IdleSince);
         var lastUsed = details switch
         {
             { State: ReportedState.Busy } => state.Time,
-            { State: ReportedState.Idle } when idleSince is { } since => seen > since ? seen.Value : since,
+            { State: ReportedState.Idle } when state.Idle.TryGetValue(key, out var idle) => seen > idle.Time ? seen.Value : idle.Time,
             _ => processes.Concat(started).Max(p => _activity[p.Key].LastUsed),
         };
         return Combined(key, details.Kind, details.Names, details.Folder, processes, lastUsed, state.Time) with
