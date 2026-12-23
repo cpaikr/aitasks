@@ -51,15 +51,15 @@ public abstract class Observable : INotifyPropertyChanged
 
 public sealed class ItemRow(ProcessKey key, Action<ItemRow> opened) : Observable
 {
-    private string _name = "", _amount = "", _detail = "", _tip = "", _others = "";
+    private string _name = "", _amount = "", _detail = "", _tip = "", _suffix = "";
     private bool _isOpen;
     private double _bar;
     public double Bar { get => _bar; private set => Set(ref _bar, value); }
 
     public ProcessKey Key { get; } = key;
     public string Name { get => _name; private set => Set(ref _name, value); }
-    /// <summary>How many more names the item has, such as "+2". Empty for one name.</summary>
-    public string Others { get => _others; private set => Set(ref _others, value); }
+    /// <summary>Keep the PID, workbook count and hidden status visible even if the name is trimmed.</summary>
+    public string Suffix { get => _suffix; private set => Set(ref _suffix, value); }
     public string Amount { get => _amount; private set => Set(ref _amount, value); }
     /// <summary>How long it has gone unused, and what tells it apart from items like it.</summary>
     public string Detail { get => _detail; private set => Set(ref _detail, value); }
@@ -81,8 +81,9 @@ public sealed class ItemRow(ProcessKey key, Action<ItemRow> opened) : Observable
             { Kind: ItemKind.Workbook } => [text.WorkbookNameUnknown],
             _ => [text.UnnamedSession],
         };
-        Name = names[0];
-        Others = names.Count > 1 ? $"+{names.Count - 1}" : "";
+        Name = item.Role is { } role ? text.RoleName(role) : names[0];
+        var suffix = item.Kind == ItemKind.Process ? $"PID {Key.Id}" : names.Count > 1 ? $"+{names.Count - 1}" : "";
+        Suffix = !item.HasNoWindow ? suffix : suffix.Length == 0 ? text.Hidden : $"{suffix} · {text.Hidden}";
         Amount = Strings.Bytes(item.CommittedBytes);
         Bar = appBytes > 0 ? (double)item.CommittedBytes / appBytes : 0;
 
@@ -91,16 +92,18 @@ public sealed class ItemRow(ProcessKey key, Action<ItemRow> opened) : Observable
         {
             ItemKind.Session => item.Folder is null ? null : ProjectOf(item.Folder),
             ItemKind.Workbook => item.HasNoWindow ? text.NoVisibleWindow : null,
-            ItemKind.Process => $"{text.ProcessId} {Key.Id}",
+            ItemKind.Process when item.Role.HasValue => names[0],
             _ => null,
         };
-        Detail = origin is null ? unused : $"{unused} · {origin}";
+        var session = item.ExcelSession is { } excel ? Environment.NewLine + text.ExcelTracking(excel) : "";
+        Detail = (origin is null ? unused : $"{unused} · {origin}") + session;
         Tip = string.Join(Environment.NewLine,
-            string.Join(Environment.NewLine, names),
+            item.Role.HasValue ? $"{Name} · {names[0]}" : string.Join(Environment.NewLine, names),
             $"{text.Committed}: {Amount}",
             $"{text.InRam}: {Strings.Bytes(item.InRamBytes)}",
             $"{text.Cpu}: {text.Percent(item.CpuShare)}",
-            item.Kind == ItemKind.Session ? $"{text.Folder}: {item.Folder ?? text.Unknown}" : $"{text.ProcessId}: {Key.Id}");
+            item.Kind == ItemKind.Session ? $"{text.Folder}: {item.Folder ?? text.Unknown}" : $"{text.ProcessId}: {Key.Id}")
+            + (item.HasNoWindow ? Environment.NewLine + text.NoVisibleWindow : "") + session;
     }
 
     /// <summary>The folder's own name, or the project's for a Claude worktree inside it.</summary>
@@ -117,6 +120,8 @@ public sealed class ItemRow(ProcessKey key, Action<ItemRow> opened) : Observable
 public sealed class GroupRow(Action<ItemRow> opened, GroupRow? inner = null) : Observable
 {
     private string _name = "", _amount = "";
+    private string? _tip;
+    public string? Tip { get => _tip; private set => Set(ref _tip, value); }
     private bool _isOpen, _isVisible;
     private double _bar;
     public double Bar { get => _bar; private set => Set(ref _bar, value); }
@@ -138,9 +143,10 @@ public sealed class GroupRow(Action<ItemRow> opened, GroupRow? inner = null) : O
     }
 
     /// <param name="innerBytes">What the inner group holds.</param>
-    public void Update(string name, IReadOnlyList<ItemUsage> items, Strings text, bool reorder, long appBytes, long innerBytes = 0)
+    public void Update(string name, IReadOnlyList<ItemUsage> items, Strings text, bool reorder, long appBytes, long innerBytes = 0, string? tip = null)
     {
         Name = name;
+        Tip = tip;
         var bytes = items.Sum(i => i.CommittedBytes) + innerBytes;
         Amount = Strings.Bytes(bytes);
         Bar = appBytes > 0 ? (double)bytes / appBytes : 0;
@@ -198,12 +204,13 @@ public sealed class AppRow : Observable
         Amount = Strings.Bytes(app.UnusedBytes);
         var appBytes = app.CommittedBytes;
         Tip = app.Name + Environment.NewLine + text.UnusedOf(app.UnusedBytes, appBytes);
-        HasUnused = app.UnusedBytes > 0;
+        HasUnused = app.Unused.Any();
         Bar = mostUnused > 0 ? (double)app.UnusedBytes / mostUnused : 0;
         Sync(Unused, [.. app.Unused.OrderByDescending(i => i.CommittedBytes)], r => r.Key, i => i.Key,
             i => new ItemRow(i.Key, CloseOtherItems), (r, i) => r.Update(i, text, appBytes), reorder);
         Started.Update(text.StartedPrograms, app.Started, text, reorder, appBytes);
-        Rest.Update(text.EverythingElse, [.. app.RecentlyUsed], text, reorder, appBytes, app.Started.Sum(i => i.CommittedBytes));
+        Rest.Update(text.RecentGroup(Started.IsVisible), [.. app.RecentlyUsed], text, reorder, appBytes,
+            app.Started.Sum(i => i.CommittedBytes), text.RecentTip(Started.IsVisible));
     }
 
     private void CloseOtherItems(ItemRow opened)

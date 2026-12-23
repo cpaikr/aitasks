@@ -5,7 +5,13 @@ view it in a small tray panel, and AI agents read the same data through a comman
 
 **Status:** early. The tray panel and the command for agents work: choose
 applications and see their live memory, CPU and unused time. Claude sessions and
-Excel workbooks appear by name; other applications list plain processes.
+Excel workbooks appear by name. Process rows show IDs and, for Chrome and
+T3 Code, roles such as renderer, GPU or server when available.
+
+The figure beside each application counts only memory unused for at least an
+hour. Expand the app to see unused items first, then recent items and programs
+the app started. Each list opens largest first and stays in place until you
+reopen the panel.
 
 ## Run
 
@@ -22,6 +28,11 @@ counts from when aitasks starts, so most applications show nothing unused in the
 first hour. Claude sessions report their own idle time, which is used at once.
 Choices are saved in `%LOCALAPPDATA%\aitasks\settings.json`, and errors in
 `errors.log` beside it.
+
+**Hidden** beside an Excel workbook means the instance has no visible window.
+Open the row or point at it to see any matching xllock Explorer session, its
+mode and the last known step. A closed workbook can leave Excel running with
+other workbooks. Check for unsaved work before closing anything.
 
 Run the tests with `dotnet test`.
 

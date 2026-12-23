@@ -120,6 +120,19 @@ Chrome extension host and a sandbox service, were running without it.
   needed cannot be told from the process.
 - Protected View is untested, because it is turned off on this PC.
 
+### Chrome and T3 Code on Windows, 23 December 2026
+
+Chrome and T3 Code (Beta) each ran several processes under one executable
+name. Their startup switches identified renderers, GPU and network processes.
+Chrome also distinguished extension renderers. T3's packaged server and a
+helper used the same script, with a bootstrap descriptor on the server.
+The process that started the GPU and renderers was distinct from both.
+
+Checked the role reader against running processes. These details can change
+between versions. Unrecognized processes keep their executable and PID.
+The reader caches only the role for a process ID and start time. Command
+lines can contain private data and stay out of reports and logs.
+
 ### Cost of the monitor
 
 First working build, Release, same PC, about 240 processes in the login session:
@@ -132,3 +145,19 @@ First working build, Release, same PC, about 240 processes in the login session:
 
 Drawing in software instead of on the graphics card cut committed memory after
 opening from 132 MB to 55 MB. The runs were short, so check for growth over days.
+
+## xllock session check
+
+Windows, 2026-12-23. An isolated build of xllock's Excel session code opened
+an invented writable workbook in fresh desktop Excel. It loaded PERSONAL.xlsb
+and wrote its snapshots to a test directory. The live aitasks collector fed
+the tray row model and command JSON serializer. Both reported xllock edit
+mode through starting, opened, displayed and closed. The window was hidden
+until displayed and hidden again after closing the unchanged workbook.
+Only the closed state included a tracking end time.
+
+At close, xllock reported zero workbooks and no visible window. The probe
+held its references for four seconds to sample that state. Excel exited on
+its own within 20 seconds of the probe ending. This run did not reproduce
+a persistent hidden process. It bypassed Explorer registration, the installed
+tray and the command's named pipe.

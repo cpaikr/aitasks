@@ -8,24 +8,33 @@ namespace Aitasks.Core;
 public sealed record ExcelWindow(int ProcessId, string Title, bool IsVisible);
 
 /// <summary>
-/// Names each Excel instance by its open workbooks. It reads window titles only: connecting
-/// to Excel could disturb a user's work, and reaches just one instance.
+/// Reads window titles and optional local launcher diagnostics without connecting to Excel.
 /// </summary>
-public sealed partial class ExcelAdapter(Func<IReadOnlyList<ExcelWindow>> readWindows) : IAppAdapter
+public sealed partial class ExcelAdapter(Func<IReadOnlyList<ExcelWindow>> readWindows, string? sessionDirectory = null) : IAppAdapter
 {
-    public static ExcelAdapter ForThisComputer() => new(ExcelWindows.Read);
+    public static ExcelAdapter ForThisComputer()
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return new(ExcelWindows.Read, local.Length == 0 ? null : Path.Combine(local, "xllock", "excel-sessions"));
+    }
 
     public bool AppliesTo(string imageName) => imageName.Equals("excel.exe", StringComparison.OrdinalIgnoreCase);
 
     public AdapterReading Read(IReadOnlyList<ProcessSample> running)
     {
-        var instances = running.Where(p => AppliesTo(p.ImageName)).ToDictionary(p => p.Key.Id, p => p.Key);
+        var instances = running.Where(p => AppliesTo(p.ImageName)).Select(p => p.Key).ToList();
         var items = new Dictionary<ProcessKey, ItemDetails>();
         if (instances.Count == 0) return new AdapterReading(items, true);
 
-        // A process with no main window is a helper, such as Protected View's, and stays with its parent.
-        foreach (var windows in readWindows().ToLookup(w => w.ProcessId))
-            if (instances.TryGetValue(windows.Key, out var key)) items[key] = Describe([.. windows]);
+        var byProcess = readWindows().ToLookup(w => w.ProcessId);
+        foreach (var key in instances)
+        {
+            var session = sessionDirectory is null ? null : XllockSessions.Read(sessionDirectory, key, running);
+            // A verified instance can outlive its last window. Other windowless processes
+            // may be helpers (e.g. Protected View) and stay with their parent as before.
+            if (session is not null || byProcess.Contains(key.Id))
+                items[key] = Describe([.. byProcess[key.Id]]) with { ExcelSession = session };
+        }
         return new AdapterReading(items, true);
     }
 

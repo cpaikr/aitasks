@@ -228,23 +228,23 @@
                         AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Tip}">
             <DockPanel Margin="8,3">
               <ContentControl DockPanel.Dock="Right" Content="{Binding Amount}" Style="{StaticResource AmountCell}" />
-              <!-- Left-aligned, so the count follows the name and stays when the name is cut. -->
+              <!-- Reserve room for the PID or workbook count before trimming the name. -->
               <DockPanel HorizontalAlignment="Left">
-                <TextBlock x:Name="OtherNames" DockPanel.Dock="Right" Text="{Binding Others}" Style="{StaticResource QuietText}" Margin="6,0,0,0" />
+                <TextBlock x:Name="Suffix" DockPanel.Dock="Right" Text="{Binding Suffix}" Style="{StaticResource QuietText}" Margin="6,0,0,0" />
                 <TextBlock x:Name="ItemName" Text="{Binding Name}" Style="{StaticResource NameText}" />
               </DockPanel>
             </DockPanel>
           </ToggleButton>
           <StackPanel x:Name="Details" Margin="8,0,8,6" Visibility="Collapsed">
-            <TextBlock Text="{Binding Detail}" TextTrimming="CharacterEllipsis" Style="{StaticResource QuietText}" />
+            <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Style="{StaticResource QuietText}" />
             <TextBlock Text="{Binding DataContext.Text.CheckBeforeClosing, RelativeSource={RelativeSource AncestorType=Window}}"
                        Style="{StaticResource QuietText}" TextWrapping="Wrap" />
           </StackPanel>
         </StackPanel>
       </Border>
       <DataTemplate.Triggers>
-        <DataTrigger Binding="{Binding Others}" Value="">
-          <Setter TargetName="OtherNames" Property="Visibility" Value="Collapsed" />
+        <DataTrigger Binding="{Binding Suffix}" Value="">
+          <Setter TargetName="Suffix" Property="Visibility" Value="Collapsed" />
         </DataTrigger>
         <DataTrigger Binding="{Binding IsOpen}" Value="True">
           <Setter TargetName="Card" Property="Background" Value="{DynamicResource Hover}" />
@@ -256,7 +256,8 @@
 
     <DataTemplate DataType="{x:Type local:GroupRow}">
       <StackPanel Visibility="{Binding IsVisible, Converter={StaticResource WhenTrue}}">
-        <ToggleButton Style="{StaticResource OpeningRow}" IsChecked="{Binding IsOpen}" AutomationProperties.Name="{Binding Name}">
+        <ToggleButton Style="{StaticResource OpeningRow}" IsChecked="{Binding IsOpen}" AutomationProperties.Name="{Binding Name}"
+                      ToolTip="{Binding Tip}" AutomationProperties.HelpText="{Binding Tip, TargetNullValue=''}">
           <DockPanel Margin="8,3">
             <ContentControl DockPanel.Dock="Right" Content="{Binding Amount}" Style="{StaticResource AmountCell}" />
             <TextBlock Text="{Binding Name}" Style="{StaticResource NameText}" Foreground="{DynamicResource Quiet}" />
@@ -285,7 +286,9 @@
         <StackPanel x:Name="Body" Margin="6,0,6,4" Visibility="Collapsed">
           <TextBlock Text="{Binding DataContext.Text.NamesUnavailable, RelativeSource={RelativeSource AncestorType=Window}}"
                      Style="{StaticResource QuietText}" Margin="8,2" Visibility="{Binding NamesUnavailable, Converter={StaticResource WhenTrue}}" />
-          <ItemsControl ItemsSource="{Binding Unused}" Focusable="False" />
+          <TextBlock Text="{Binding DataContext.Text.UnusedGroup, RelativeSource={RelativeSource AncestorType=Window}}"
+                     Style="{StaticResource QuietText}" Margin="8,3" Visibility="{Binding HasUnused, Converter={StaticResource WhenTrue}}" />
+          <ItemsControl ItemsSource="{Binding Unused}" Focusable="False" Margin="10,0,0,0" />
           <ContentControl Content="{Binding Rest}" Focusable="False" />
         </StackPanel>
       </StackPanel>

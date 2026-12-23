@@ -33,7 +33,7 @@ public sealed class UsageMonitor(
 
     public static UsageMonitor ForThisComputer(Action<Exception>? adapterFailed = null) =>
         new(ProcessSnapshot.Take, SystemMemory.Read, new ProgramInfo(), TimeProvider.System,
-            [ClaudeAdapter.ForThisUser(), ExcelAdapter.ForThisComputer()], adapterFailed);
+            [ClaudeAdapter.ForThisUser(), ExcelAdapter.ForThisComputer(), ChromiumAdapter.ForThisComputer()], adapterFailed);
 
     public void Sample()
     {
@@ -137,12 +137,13 @@ public sealed class UsageMonitor(
         var started = processes.Where(p => p.Belonging == Belonging.Started).Select(p => p.Process).ToList();
         var ownKeys = own.Select(p => p.Key).ToHashSet();
 
-        // A process belongs to the nearest described item at or above it.
+        // A process role labels one row. It must never absorb children or change activity.
         ProcessKey? ItemOf(ProcessSample process)
         {
             var steps = 0;
             for (var at = process; at is not null && steps <= state.Tree.Samples.Count; at = state.Tree.ParentOf(at), steps++)
-                if (ownKeys.Contains(at.Key) && state.Details.ContainsKey(at.Key)) return at.Key;
+                if (ownKeys.Contains(at.Key) && state.Details.GetValueOrDefault(at.Key)?.Kind is ItemKind.Session or ItemKind.Workbook)
+                    return at.Key;
             return null;
         }
 
@@ -152,11 +153,11 @@ public sealed class UsageMonitor(
             .Select(g => DescribedItem(g.Key!.Value, [.. g], [.. startedByItem[g.Key]], state))
             .ToList();
         var rest = ownByItem[null].ToList();
-        if (items.Count == 0) items.AddRange(rest.Select(p => ProcessItem(p, state.Time)));
+        if (items.Count == 0) items.AddRange(rest.Select(p => ProcessItem(p, state)));
         else if (rest.Count > 0) items.Add(RestItem(app.Name, rest, state.Time));
 
         var namesUnavailable = state.Incomplete.Any(adapter => own.Any(p => adapter.AppliesTo(p.ImageName)));
-        return new AppUsage(app.Id, app.Name, Sorted(items), Sorted(started.Select(p => ProcessItem(p, state.Time))), namesUnavailable);
+        return new AppUsage(app.Id, app.Name, Sorted(items), Sorted(started.Select(p => ProcessItem(p, state))), namesUnavailable);
     }
 
     private ItemUsage DescribedItem(ProcessKey key, List<ProcessSample> processes, List<ProcessSample> started, State state)
@@ -173,6 +174,7 @@ public sealed class UsageMonitor(
         return Combined(key, details.Kind, details.Names, details.Folder, processes, lastUsed, state.Time) with
         {
             HasNoWindow = details.HasNoWindow,
+            ExcelSession = details.ExcelSession,
         };
     }
 
@@ -191,11 +193,12 @@ public sealed class UsageMonitor(
             lastUsed < now ? now - lastUsed : TimeSpan.Zero);
     }
 
-    private ItemUsage ProcessItem(ProcessSample process, DateTimeOffset now)
+    private ItemUsage ProcessItem(ProcessSample process, State state)
     {
         var activity = _activity[process.Key];
         return new ItemUsage(process.Key, ItemKind.Process, [process.ImageName], null, process.CommittedBytes,
-            process.InRamBytes, activity.CpuShare, now - activity.LastUsed);
+            process.InRamBytes, activity.CpuShare, state.Time - activity.LastUsed,
+            Role: state.Details.GetValueOrDefault(process.Key)?.Role);
     }
 
     private static List<ItemUsage> Sorted(IEnumerable<ItemUsage> items) =>

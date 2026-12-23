@@ -16,6 +16,11 @@ public enum ItemKind
     Rest,
 }
 
+public enum ProcessRole
+{
+    Main, Server, ServerHelper, Renderer, Extension, Gpu, Network, Audio, Storage, Utility, CrashHandler,
+}
+
 /// <param name="Names">Empty when unknown. Several when the item holds several things.</param>
 /// <param name="HasNoWindow">The item is known to have nothing on screen.</param>
 public sealed record ItemUsage(
@@ -27,7 +32,9 @@ public sealed record ItemUsage(
     long InRamBytes,
     double? CpuShare,
     TimeSpan UnusedFor,
-    bool HasNoWindow = false);
+    bool HasNoWindow = false,
+    ProcessRole? Role = null,
+    ExcelSession? ExcelSession = null);
 
 /// <summary>Own items and started programs are both counted in the totals.</summary>
 /// <param name="NamesUnavailable">An adapter could not read some of the names.</param>

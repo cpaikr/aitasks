@@ -20,8 +20,10 @@ public static class AgentReport
 
     private sealed record Item(
         ItemKind Kind, IReadOnlyList<string> Names,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProcessRole? Role,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Folder,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool NoVisibleWindow,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ExcelSession? ExcelSession,
         int ProcessId, bool Unused, int UnusedMinutes, long CommittedBytes, long InRamBytes, double? CpuPercent);
 
     private static readonly JsonSerializerOptions Options = new()
@@ -42,7 +44,7 @@ public static class AgentReport
     /// <param name="canBeUnused">Started programs are never counted as unused, as in the panel.</param>
     private static IEnumerable<Item> Items(IReadOnlyList<ItemUsage> items, bool canBeUnused) =>
         items.OrderByDescending(i => i.CommittedBytes).Select(i => new Item(
-            i.Kind, i.Names, i.Folder, i.HasNoWindow, i.Key.Id,
+            i.Kind, i.Names, i.Role, i.Folder, i.HasNoWindow, i.ExcelSession, i.Key.Id,
             canBeUnused && i.UnusedFor >= MonitorReport.UnusedAfter, (int)i.UnusedFor.TotalMinutes,
             i.CommittedBytes, i.InRamBytes,
             i.CpuShare is { } share ? Math.Round(share * 100, 1) : null));

@@ -85,8 +85,43 @@ public class PanelModelTests
         var model = Model();
         model.Show(Report(5, App("a", Item(7, 200, 2))), reorder: true);
         var row = model.Apps[0].Unused[0];
-        Assert.Equal("Unused for 2h 00m · Process ID 7", row.Detail);
+        Assert.Equal(("a.exe", "PID 7", "Unused for 2h 00m"), (row.Name, row.Suffix, row.Detail));
         Assert.Equal(["a.exe", "Committed: 200 MB", "In RAM: 100 MB", "CPU: Unknown", "Process ID: 7"], row.Tip.Split(Environment.NewLine));
+    }
+
+    [Fact]
+    public void Processes_have_visible_ids_and_sort_by_size_within_each_activity_group()
+    {
+        var model = Model();
+        var app = App("a", Item(1, 16, 3), Item(2, 704, 0.1), Item(3, 37, 1), Item(4, 164, 0.5)) with
+        {
+            Started = [Item(5, 270, 2)],
+        };
+        model.Show(Report(5, app), reorder: true);
+        var row = model.Apps.Single();
+        Assert.Equal("53 MB", row.Amount);
+        Assert.Equal(["PID 3", "PID 1"], row.Unused.Select(i => i.Suffix));
+        Assert.Equal(("Recent + started programs", "1.1 GB"), (row.Rest.Name, row.Rest.Amount));
+        Assert.Equal(["PID 2", "PID 4"], row.Rest.Items.Select(i => i.Suffix));
+        Assert.Equal("PID 5", row.Started.Items.Single().Suffix);
+        model.Show(Report(5, app with { Started = [] }), reorder: false);
+        Assert.Equal(("Used within 1h", "868 MB"), (row.Rest.Name, row.Rest.Amount));
+    }
+
+    [Fact]
+    public void Roles_translate_and_the_original_executable_is_still_available()
+    {
+        var model = Model();
+        model.Show(Report(5, App("a", Item(1, 10, 2) with { Role = ProcessRole.Renderer },
+            Item(2, 20, 2) with { Role = ProcessRole.Renderer })), reorder: true);
+        var rows = model.Apps.Single().Unused;
+        Assert.Equal(["PID 2", "PID 1"], rows.Select(i => i.Suffix));
+        Assert.All(rows, r => Assert.Equal("Renderer", r.Name));
+        Assert.StartsWith("Renderer · a.exe", rows[0].Tip);
+        Assert.EndsWith("Process ID: 2", rows[0].Tip);
+        model.LanguageIndex = (int)LanguageChoice.Korean;
+        Assert.Equal(("렌더러", "PID 2"), (rows[0].Name, rows[0].Suffix));
+        Assert.EndsWith("a.exe", rows[0].Detail);
     }
 
     [Fact]
@@ -231,11 +266,13 @@ public class PanelModelTests
         var item = Item(1, 200, 2) with { Kind = ItemKind.Workbook, Names = ["a.xlsx", "b.xlsx", "c.xlsx"] };
         model.Show(Report(5, App("a", item)), reorder: true);
         var row = model.Apps[0].Unused[0];
-        Assert.Equal(("a.xlsx", "+2", "Unused for 2h 00m"), (row.Name, row.Others, row.Detail));
+        Assert.Equal(("a.xlsx", "+2", "Unused for 2h 00m"), (row.Name, row.Suffix, row.Detail));
         Assert.StartsWith(string.Join(Environment.NewLine, "a.xlsx", "b.xlsx", "c.xlsx", "Committed"), row.Tip);
 
         model.Show(Report(5, App("a", item with { Names = [], HasNoWindow = true })), reorder: false);
-        Assert.Equal(("Workbook name unknown", "", "Unused for 2h 00m · No visible window"), (row.Name, row.Others, row.Detail));
+        Assert.Equal(("Workbook name unknown", "Hidden", "Unused for 2h 00m · No visible window"), (row.Name, row.Suffix, row.Detail));
+        row.Update(item with { HasNoWindow = true }, Strings.For(LanguageChoice.Korean), 200);
+        Assert.Equal("+2 · 숨김", row.Suffix);
     }
 
     [Fact]

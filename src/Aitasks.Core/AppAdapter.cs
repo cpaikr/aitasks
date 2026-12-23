@@ -12,7 +12,7 @@ public interface IAppAdapter
     AdapterReading Read(IReadOnlyList<ProcessSample> running);
 }
 
-/// <param name="Items">Details by the item's main process. Processes below it belong to the item.</param>
+/// <param name="Items">Details by main process. Only sessions and workbooks include descendants.</param>
 /// <param name="IsComplete">False when some details could not be read.</param>
 public sealed record AdapterReading(IReadOnlyDictionary<ProcessKey, ItemDetails> Items, bool IsComplete);
 
@@ -28,4 +28,4 @@ public enum ReportedState
 /// <param name="IdleSince">When the application says the item became idle.</param>
 /// <param name="HasNoWindow">The item is known to have nothing on screen.</param>
 public sealed record ItemDetails(ItemKind Kind, IReadOnlyList<string> Names, string? Folder, ReportedState State,
-    DateTimeOffset? IdleSince, bool HasNoWindow = false);
+    DateTimeOffset? IdleSince, bool HasNoWindow = false, ProcessRole? Role = null, ExcelSession? ExcelSession = null);

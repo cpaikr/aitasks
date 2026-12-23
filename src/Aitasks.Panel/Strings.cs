@@ -19,7 +19,10 @@ public abstract class Strings
     public abstract string NotRunning { get; }
     public abstract string Unknown { get; }
     public abstract string NoneRunning { get; }
-    public abstract string EverythingElse { get; }
+    public abstract string UnusedGroup { get; }
+    public abstract string RecentGroup(bool includesStarted);
+    public abstract string RecentTip(bool includesStarted);
+    public abstract string RoleName(ProcessRole role);
     public abstract string StartedPrograms { get; }
     public abstract string Committed { get; }
     public abstract string InRam { get; }
@@ -30,6 +33,8 @@ public abstract class Strings
     public abstract string UnnamedSession { get; }
     public abstract string WorkbookNameUnknown { get; }
     public abstract string NoVisibleWindow { get; }
+    public abstract string Hidden { get; }
+    public abstract string ExcelTracking(ExcelSession session);
     public abstract string NamesUnavailable { get; }
     public abstract string CheckBeforeClosing { get; }
     public abstract string Applications { get; }
@@ -81,7 +86,26 @@ public abstract class Strings
         public override string NotRunning => "Not running";
         public override string Unknown => "Unknown";
         public override string NoneRunning => "None of your applications are running";
-        public override string EverythingElse => "Everything else";
+        public override string UnusedGroup => "Unused for 1h or more";
+        public override string RecentGroup(bool includesStarted) => includesStarted ? "Recent + started programs" : "Used within 1h";
+        public override string RecentTip(bool includesStarted) =>
+            "Used or first seen in the last hour. Each list opens largest first."
+            + (includesStarted ? "\nIncludes programs this app started, regardless of activity." : "");
+        public override string RoleName(ProcessRole role) => role switch
+        {
+            ProcessRole.Main => "Main process",
+            ProcessRole.Server => "Server",
+            ProcessRole.ServerHelper => "Server helper",
+            ProcessRole.Renderer => "Renderer",
+            ProcessRole.Extension => "Extension",
+            ProcessRole.Gpu => "GPU",
+            ProcessRole.Network => "Network",
+            ProcessRole.Audio => "Audio",
+            ProcessRole.Storage => "Storage",
+            ProcessRole.Utility => "Utility",
+            ProcessRole.CrashHandler => "Crash handler",
+            _ => Unknown,
+        };
         public override string StartedPrograms => "Started programs";
         public override string Committed => "Committed";
         public override string InRam => "In RAM";
@@ -91,6 +115,23 @@ public abstract class Strings
         public override string UnnamedSession => "Unnamed session";
         public override string WorkbookNameUnknown => "Workbook name unknown";
         public override string NoVisibleWindow => "No visible window";
+        public override string Hidden => "Hidden";
+        public override string ExcelTracking(ExcelSession session)
+        {
+            var mode = session.Mode == ExcelMode.Edit ? "Edit" : "Read-only";
+            var state = session.State switch
+            {
+                ExcelSessionState.Starting => "Starting Excel",
+                ExcelSessionState.Opened => "Workbook opened",
+                ExcelSessionState.Displayed => "Workbook shown",
+                ExcelSessionState.Closed => "Tracked workbook closed",
+                ExcelSessionState.OpenFailed => "Open failed",
+                ExcelSessionState.Unconfirmed => "Close unconfirmed",
+                _ => "Outcome unknown",
+            };
+            var end = session.EndedAtUtc is { } time ? $"\nTracking ended {time.ToLocalTime():yyyy-MM-dd HH:mm:ss}" : "";
+            return $"{session.Origin} · {mode} · {state}{end}";
+        }
         public override string NamesUnavailable => "Some names are unavailable";
         public override string AppItself(string app) => $"{app} app";
         public override string CheckBeforeClosing => "Check for running or unsaved work first";
@@ -124,7 +165,26 @@ public abstract class Strings
         public override string NotRunning => "실행 중 아님";
         public override string Unknown => "알 수 없음";
         public override string NoneRunning => "선택한 앱이 실행 중이 아닙니다";
-        public override string EverythingElse => "그 외";
+        public override string UnusedGroup => "1시간 이상 미사용";
+        public override string RecentGroup(bool includesStarted) => includesStarted ? "최근 사용 + 실행한 프로그램" : "1시간 이내 사용";
+        public override string RecentTip(bool includesStarted) =>
+            "최근 1시간 안에 사용했거나 처음 감지한 항목입니다. 각 목록은 열 때 메모리 사용량이 큰 순서로 정렬됩니다."
+            + (includesStarted ? "\n앱이 실행한 프로그램은 사용 여부와 관계없이 포함됩니다." : "");
+        public override string RoleName(ProcessRole role) => role switch
+        {
+            ProcessRole.Main => "메인 프로세스",
+            ProcessRole.Server => "서버",
+            ProcessRole.ServerHelper => "서버 보조 프로세스",
+            ProcessRole.Renderer => "렌더러",
+            ProcessRole.Extension => "확장 프로그램",
+            ProcessRole.Gpu => "GPU",
+            ProcessRole.Network => "네트워크",
+            ProcessRole.Audio => "오디오",
+            ProcessRole.Storage => "저장소",
+            ProcessRole.Utility => "유틸리티",
+            ProcessRole.CrashHandler => "오류 보고",
+            _ => Unknown,
+        };
         public override string StartedPrograms => "실행한 프로그램";
         public override string Committed => "커밋됨";
         public override string InRam => "RAM";
@@ -134,6 +194,23 @@ public abstract class Strings
         public override string UnnamedSession => "이름 없는 세션";
         public override string WorkbookNameUnknown => "통합 문서 이름 알 수 없음";
         public override string NoVisibleWindow => "표시된 창 없음";
+        public override string Hidden => "숨김";
+        public override string ExcelTracking(ExcelSession session)
+        {
+            var mode = session.Mode == ExcelMode.Edit ? "편집" : "읽기 전용";
+            var state = session.State switch
+            {
+                ExcelSessionState.Starting => "Excel 시작 중",
+                ExcelSessionState.Opened => "통합 문서 열림",
+                ExcelSessionState.Displayed => "통합 문서 표시됨",
+                ExcelSessionState.Closed => "추적한 통합 문서 닫힘",
+                ExcelSessionState.OpenFailed => "열기 실패",
+                ExcelSessionState.Unconfirmed => "닫힘 여부 미확인",
+                _ => "결과 알 수 없음",
+            };
+            var end = session.EndedAtUtc is { } time ? $"\n추적 종료 {time.ToLocalTime():yyyy-MM-dd HH:mm:ss}" : "";
+            return $"{session.Origin} · {mode} · {state}{end}";
+        }
         public override string NamesUnavailable => "일부 이름을 읽을 수 없음";
         public override string AppItself(string app) => $"{app} 앱";
         public override string CheckBeforeClosing => "닫기 전에 작업과 저장 여부를 확인하세요";

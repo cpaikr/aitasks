@@ -45,9 +45,12 @@ agents use it, so it was removed.
    at a row.
 3. **Show activity.** Show how long each process has gone without meaningful
    CPU use, and a short history of RAM and CPU.
-4. **Add detail where available.** Start with two adapters:
+4. **Add detail where available.** The adapters currently cover:
+   - Chrome and T3 Code: process roles where recognizable, with a visible PID
+     for each process. Individual tabs and conversations remain unidentified.
    - Claude: session name, project folder and reported status.
-   - Excel: open workbooks for each separate instance.
+   - Excel: open workbooks for each separate instance, window visibility and
+     [xllock Explorer session details](skills/aitasks/SKILL.md) when available.
 5. **Serve agents.** Return the selection and the same figures as JSON.
 
 The monitor must itself stay light. The first build uses
@@ -78,6 +81,21 @@ In rough order, each depending on what daily use shows:
    often enough to justify it.
 5. **Longer history:** trends over days, to find slow memory growth.
 6. **macOS:** only if monitoring the Mac becomes a real need.
+
+## Excel launch diagnostics
+
+The Excel adapter reads the matching schema 1 snapshot under
+`%LOCALAPPDATA%\xllock\excel-sessions\<excelPid>-<excelStartFileTime>.json`.
+It checks the PID and exact Windows creation FILETIME in the file against
+the sampled process. A nonterminal step also needs a matching live launcher
+PID and creation time. Without it, the outcome stays unknown. An instance
+without a matching snapshot has unknown origin. Neither visibility nor
+CPU activity establishes who started Excel or whether it can be closed.
+
+Offline tests and a [live Windows check](docs/research.md#xllock-session-check)
+covered the reader, tray row and JSON. After rollout, check the installed
+Explorer, tray and command together if a hidden process persists. Older
+launches cannot be attributed retroactively.
 
 ## Next action
 

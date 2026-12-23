@@ -28,9 +28,25 @@ running, ask the user to start it. Figures start from that moment.
 - **`items`**: a `session`, a `workbook`, a plain `process`, or `rest`, which is
   what remains of the application. Workbooks open in the same Excel
   share one item, and its memory cannot be split between them.
+- **`role`**: optional process role for Chrome and T3 Code, such as `renderer`,
+  `gpu` or `server`. Use `processId` to distinguish processes with the same
+  role. A role cannot identify a particular tab or conversation.
 - **`startedPrograms`**: programs the application started, such as compilers.
   They count towards `committedBytes` but never as unused.
 - **`noVisibleWindow`**: Excel is running without a window the user can see.
+- **`excelSession`**: optional details about the launch of this Excel instance.
+  If absent, its origin is unknown. A match has `origin` set to `xllock` and
+  `mode` set to `edit` or `readOnly`. This describes the original session, even
+  if the instance now contains different workbooks.
+  - `state` of `starting`, `opened` or `displayed` gives the last step reported
+    by a launcher still running at sample time. Check `noVisibleWindow` for
+    current visibility and `unusedMinutes` for CPU activity.
+  - `closed` means xllock confirmed the tracked workbook closed. `openFailed`
+    means the open failed. `unconfirmed` means tracking ended without confirming
+    closure. Only these three states include `endedAtUtc`, when tracking ended.
+    None proves the workbook was published or that Excel is safe to close.
+  - `unknown` means the launcher disappeared without a final record. The
+    origin and mode are known, but the outcome and end time are unknown.
 - **`someNamesUnavailable`**: some names could not be read. The figures are
   still complete.
 

@@ -24,20 +24,24 @@ glance. Other figures wait until a row is selected or pointed at.
    compare applications with each other: the longest is the one with the most.
    With nothing unused, the name is grey and has no bar. Pointing at a row shows
    the application's total.
-3. **Open application:** unused items, largest first, then one line for
-   everything else. That line opens to list items used in the last hour, with
-   started programs as a group of their own. With nothing unused, it is already
-   open. Grey bars behind amounts show each item's or group's share of the
-   application's total committed memory. Groups include their nested items.
+3. **Open application:** items unused for at least an hour come first. The next
+   subtotal covers items used or first seen within the hour, plus a separate
+   group of programs the app started, regardless of their activity. It opens
+   automatically when nothing is unused. Each list starts with the largest
+   committed amount. Grey bars show shares of the application's total.
 4. **Selected item:** how long it has gone unused, with its project folder or
-   process ID, and a reminder to check for running or unsaved work. Pointing at
-   an item shows its full name, RAM, CPU and full folder path.
+   executable when relevant, and a reminder to check for running or unsaved
+   work. Pointing at an item shows its full name, RAM, CPU and full folder path.
 5. **Footer:** the percentage and bar show how much of the computer's RAM is
    in use. The button opens the application and language picker. In the picker,
    the largest running application by committed memory sets the full bar width,
    even when a search hides it.
 
-An item is a Claude session, an Excel instance or, without an adapter, a process.
+An item is a Claude session, an Excel instance or a process. Process rows keep
+the PID visible even when a long name is cut short. Chrome and T3 Code show
+recognized roles in place of the executable. Pointing at the row shows both.
+Several renderers can have the same role. A PID identifies the process but
+does not tell us which tab or conversation it serves.
 An Excel instance is named after its workbook. With several, a count such as "+2"
 follows the first name, and pointing at the row lists them all, because they
 share memory and closing the instance closes every one.
@@ -74,7 +78,8 @@ is in use.
 | Adapter fails | Basic figures stay, with "Some names are unavailable" |
 | Session without a name | "Unnamed session" |
 | ChatGPT opened | Its total, with "Per-chat figures unavailable" |
-| Excel instance without a window | "No visible window" when selected |
+| Excel instance without a visible window | "Hidden" beside the name even when trimmed, "No visible window" in details |
+| Excel instance with an xllock record | Selection and tooltip show launch mode, last tracked step or outcome and, when known, local tracking end time |
 | Excel instance without a workbook name | "Workbook name unknown" |
 
 ## Appearance
