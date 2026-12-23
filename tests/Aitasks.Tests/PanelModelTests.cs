@@ -31,7 +31,10 @@ public class PanelModelTests
         Assert.Equal(["200 MB", "100 MB"], model.Apps.Select(a => a.Amount));
         Assert.Equal("a" + Environment.NewLine + "200 MB of 500 MB unused", model.Apps[0].Tip);
         Assert.Equal("RAM 50%", model.ComputerRam);
+        Assert.Equal(0.5, model.RamBar);
         Assert.Equal("8.0 of 16.0 GB", model.ComputerRamTip);
+        model.ShowUnavailable();
+        Assert.Equal(0, model.RamBar);
     }
 
     [Fact]
@@ -53,6 +56,17 @@ public class PanelModelTests
         Assert.Equal(["300 MB", "100 MB"], row.Unused.Select(i => i.Amount));
         Assert.Equal("75 MB", row.Rest.Amount);
         Assert.Equal("25 MB", row.Rest.Inner!.Amount);
+        Assert.Equal([300d / 475, 100d / 475], row.Unused.Select(i => i.Bar));
+        Assert.Equal(75d / 475, row.Rest.Bar);
+        Assert.Equal(50d / 475, row.Rest.Items.Single().Bar);
+        Assert.Equal(25d / 475, row.Started.Bar);
+        Assert.Equal(25d / 475, row.Started.Items.Single().Bar);
+
+        model.Show(Report(10, App("a", Item(3, 50, 0))), reorder: false);
+        Assert.Equal(1, row.Rest.Items.Single().Bar);
+        model.Show(Report(10, App("a", Item(3, 0, 0))), reorder: false);
+        Assert.Equal(0, row.Rest.Bar);
+        Assert.Equal(0, row.Rest.Items.Single().Bar);
     }
 
     [Fact]
@@ -132,10 +146,12 @@ public class PanelModelTests
     public void Choices_are_saved_and_include_chosen_applications_that_are_not_running()
     {
         _saved = _saved with { Apps = [new("gone", "Gone")] };
-        var model = Model(new RunningApp("a", "Alpha", Megabyte), new RunningApp("b", "Beta", Megabyte));
+        var model = Model(new RunningApp("a", "Alpha", Megabyte), new RunningApp("b", "Beta", 4 * Megabyte));
         model.Choose();
+        Assert.Equal([0d, 0.25, 1d], model.Choices.Select(c => c.Bar));
         Assert.Equal(["Gone", "Alpha", "Beta"], model.Choices.Select(c => c.Name));
         model.Search = "alp";
+        Assert.Equal(0.25, model.Choices.Single().Bar);
         model.Choices.Single().IsChosen = true;
         Assert.Equal(["gone", "a"], _saved.Apps.Select(a => a.Id));
     }

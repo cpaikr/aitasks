@@ -16,6 +16,9 @@ public partial class App : Application
     private readonly CancellationTokenSource _stop = new();
     private EventWaitHandle? _showRequest;
     private Forms.NotifyIcon? _tray;
+    private readonly System.Windows.Threading.DispatcherTimer _hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(30) };
+    private TrayHover? _hover;
+    private bool _opening;
     private PanelModel _model = null!;
     private PanelWindow _window = null!;
     private bool _failing;
@@ -63,6 +66,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _stop.Cancel();
+        _hoverTimer.Stop();
         _tray?.Dispose();
         _showRequest?.Dispose();
         base.OnExit(e);
@@ -74,19 +78,65 @@ public partial class App : Application
         var menu = new Forms.ContextMenuStrip();
         var open = menu.Items.Add("", null, (_, _) => OpenPanel());
         var exit = menu.Items.Add("", null, (_, _) => Shutdown());
-        menu.Opening += (_, _) => (open.Text, exit.Text) = (_model.Text.Open, _model.Text.Exit);
+        menu.Opening += (_, _) =>
+        {
+            DismissPreview();
+            (open.Text, exit.Text) = (_model.Text.Open, _model.Text.Exit);
+        };
         _tray = new Forms.NotifyIcon
         {
             Icon = new System.Drawing.Icon(icon, Forms.SystemInformation.SmallIconSize),
-            Text = "aitasks",
             ContextMenuStrip = menu,
             Visible = true,
+        };
+        _hoverTimer.Tick += (_, _) => CheckHover();
+        _window.Activated += (_, _) => StopHover();
+        _tray.MouseMove += (_, _) =>
+        {
+            if (menu.Visible || _opening || _window.ClosedJustNow || (_window.IsVisible && _hover is null)) return;
+            var cursor = Forms.Cursor.Position;
+            _hover ??= new TrayHover(cursor, Environment.TickCount64);
+            _hover.IconPosition = cursor;
+            _hoverTimer.Start();
         };
         _tray.MouseClick += (_, click) =>
         {
             // Clicking the icon takes focus from an open panel, which has already closed it.
             if (click.Button == Forms.MouseButtons.Left && !_window.ClosedJustNow) OpenPanel();
         };
+    }
+
+    private void StopHover()
+    {
+        _hoverTimer.Stop();
+        _hover = null;
+    }
+
+    private void DismissPreview()
+    {
+        if (_hover is null) return;
+        StopHover();
+        _window.HidePreview();
+    }
+
+    private async void CheckHover()
+    {
+        switch (_hover?.Check(Environment.TickCount64, Forms.Cursor.Position, _window.IsVisible, _window.IsMouseOver))
+        {
+            case TrayHover.Action.Stop:
+                DismissPreview();
+                break;
+            case TrayHover.Action.Show:
+                // Show the latest report immediately. Sampling must not delay dismissal.
+                if (_lastSample == 0 && !_failing) return;
+                OpenWithFigures(preview: true);
+                if (Stopwatch.GetElapsedTime(_lastSample) > OpenInterval)
+                {
+                    await SampleAsync();
+                    if (_window.IsVisible) Refresh(reorder: false);
+                }
+                break;
+        }
     }
 
     // Not a Task: an unexpected error must be logged and end the app, not silently stop the figures.
@@ -162,20 +212,25 @@ public partial class App : Application
 
     private async void OpenPanel()
     {
+        StopHover();
         if (_window.IsVisible)
         {
-            _window.Activate();
+            _window.Open();
             return;
         }
+        if (_opening) return;
+        _opening = true;
         await SampleAsync();
+        _opening = false;
         OpenWithFigures();
     }
 
-    private void OpenWithFigures()
+    private void OpenWithFigures(bool preview = false)
     {
+        if (!preview) StopHover();
         Refresh(reorder: true);
         if (!_failing && _model.Selection.Count == 0) _model.Choose();
-        _window.Open();
+        _window.Open(preview);
     }
 
     private void Refresh(bool reorder)

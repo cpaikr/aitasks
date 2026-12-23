@@ -33,13 +33,32 @@ public partial class PanelWindow : Window
 
     public bool ClosedJustNow => Environment.TickCount64 - _closedAt < 300;
 
-    public void Open()
+    public void Open(bool preview = false)
     {
         MaxHeight = SystemParameters.WorkArea.Height - 2 * EdgeGap;
         Place();
-        Show();
+        if (!IsVisible)
+        {
+            ShowActivated = !preview;
+            Topmost = preview;
+            Show();
+        }
+        if (preview) return;
         Activate();
         MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
+    public void HidePreview()
+    {
+        if (!IsVisible || IsActive) return;
+        Hide();
+        _model.FinishChoosing();
+    }
+
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        Topmost = false;
     }
 
     protected override void OnSourceInitialized(EventArgs e)

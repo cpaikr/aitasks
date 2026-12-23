@@ -109,6 +109,7 @@
 
     <Style x:Key="Share" TargetType="ProgressBar">
       <Setter Property="Height" Value="4" />
+      <Setter Property="Foreground" Value="{DynamicResource Unused}" />
       <Setter Property="Maximum" Value="1" />
       <Setter Property="Focusable" Value="False" />
       <Setter Property="Template">
@@ -116,13 +117,35 @@
           <ControlTemplate TargetType="ProgressBar">
             <Grid>
               <Border x:Name="PART_Track" />
-              <Border x:Name="PART_Indicator" CornerRadius="2" HorizontalAlignment="Left" Background="{DynamicResource Unused}" />
+              <Border x:Name="PART_Indicator" CornerRadius="2" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" />
             </Grid>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
 
+    <Style x:Key="DataBar" TargetType="ProgressBar" BasedOn="{StaticResource Share}">
+      <Setter Property="Height" Value="16" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="Opacity" Value="0.11" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+
+    <Style x:Key="AmountCell" TargetType="ContentControl">
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Margin" Value="8,0,0,0" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ContentControl">
+            <Grid MinWidth="72">
+              <ProgressBar Style="{StaticResource DataBar}" Value="{Binding Bar, Mode=OneWay}" />
+              <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource QuietText}"
+                         Foreground="{DynamicResource Ink}" HorizontalAlignment="Right" Margin="3,0" />
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="Choice" TargetType="CheckBox">
       <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
       <Setter Property="Foreground" Value="{DynamicResource Ink}" />
@@ -204,7 +227,7 @@
           <ToggleButton Style="{StaticResource OpeningRow}" IsChecked="{Binding IsOpen}" ToolTip="{Binding Tip}"
                         AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Tip}">
             <DockPanel Margin="8,3">
-              <TextBlock DockPanel.Dock="Right" Text="{Binding Amount}" Style="{StaticResource QuietText}" Margin="8,0,0,0" />
+              <ContentControl DockPanel.Dock="Right" Content="{Binding Amount}" Style="{StaticResource AmountCell}" />
               <!-- Left-aligned, so the count follows the name and stays when the name is cut. -->
               <DockPanel HorizontalAlignment="Left">
                 <TextBlock x:Name="OtherNames" DockPanel.Dock="Right" Text="{Binding Others}" Style="{StaticResource QuietText}" Margin="6,0,0,0" />
@@ -235,7 +258,7 @@
       <StackPanel Visibility="{Binding IsVisible, Converter={StaticResource WhenTrue}}">
         <ToggleButton Style="{StaticResource OpeningRow}" IsChecked="{Binding IsOpen}" AutomationProperties.Name="{Binding Name}">
           <DockPanel Margin="8,3">
-            <TextBlock DockPanel.Dock="Right" Text="{Binding Amount}" Style="{StaticResource QuietText}" Margin="8,0,0,0" />
+            <ContentControl DockPanel.Dock="Right" Content="{Binding Amount}" Style="{StaticResource AmountCell}" />
             <TextBlock Text="{Binding Name}" Style="{StaticResource NameText}" Foreground="{DynamicResource Quiet}" />
           </DockPanel>
         </ToggleButton>
@@ -302,8 +325,11 @@
             <Path Data="M1,4 H5.5 M9.5,4 H13 M1,10 H3.5 M7.5,10 H13 M7.5,2 A2,2 0 1 0 7.5,6 A2,2 0 1 0 7.5,2 M5.5,8 A2,2 0 1 0 5.5,12 A2,2 0 1 0 5.5,8"
                   Style="{StaticResource Stroke}" />
           </Button>
-          <TextBlock Text="{Binding ComputerRam}" ToolTip="{Binding ComputerRamTip}" AutomationProperties.HelpText="{Binding ComputerRamTip, TargetNullValue=''}"
-                     HorizontalAlignment="Left" Style="{StaticResource QuietText}" TextWrapping="Wrap" />
+          <Grid HorizontalAlignment="Left">
+            <ProgressBar Style="{StaticResource DataBar}" Value="{Binding RamBar, Mode=OneWay}" />
+            <TextBlock Text="{Binding ComputerRam}" ToolTip="{Binding ComputerRamTip}" AutomationProperties.HelpText="{Binding ComputerRamTip, TargetNullValue=''}"
+                     Style="{StaticResource QuietText}" Foreground="{DynamicResource Ink}" Margin="3,0" TextWrapping="Wrap" />
+          </Grid>
         </DockPanel>
       </Border>
       <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
@@ -358,7 +384,7 @@
             <DataTemplate DataType="{x:Type local:ChoiceRow}">
               <CheckBox IsChecked="{Binding IsChosen}" Style="{StaticResource Choice}" AutomationProperties.Name="{Binding Name}">
                 <DockPanel>
-                  <TextBlock DockPanel.Dock="Right" Text="{Binding Figure}" Style="{StaticResource QuietText}" Margin="8,0,0,0" />
+                  <ContentControl DockPanel.Dock="Right" Content="{Binding Figure}" Style="{StaticResource AmountCell}" />
                   <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" Style="{StaticResource NameText}" />
                 </DockPanel>
               </CheckBox>

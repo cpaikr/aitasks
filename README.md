@@ -15,7 +15,9 @@ Needs Windows 11 and the .NET 10 SDK.
 dotnet run --project src/Aitasks.Panel -c Release
 ```
 
-Click the tray icon to open the panel, and right-click it to exit. Unused time
+Hover over the tray icon to preview the panel without changing focus. Move
+away to hide it, or click the icon or panel to keep it open until you click
+elsewhere or press Escape. Right-click the icon to exit. Unused time
 counts from when aitasks starts, so most applications show nothing unused in the
 first hour. Claude sessions report their own idle time, which is used at once.
 Choices are saved in `%LOCALAPPDATA%\aitasks\settings.json`, and errors in

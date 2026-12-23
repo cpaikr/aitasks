@@ -33,6 +33,8 @@ public sealed class PanelModel : Observable
     public string? HeadlineTip { get => _headlineTip; private set => Set(ref _headlineTip, value); }
     /// <summary>When counting began, while it is too early for anything to be unused.</summary>
     public string Summary { get => _summary; private set => Set(ref _summary, value); }
+    private double _ramBar;
+    public double RamBar { get => _ramBar; private set => Set(ref _ramBar, value); }
     public string ComputerRam { get => _computerRam; private set => Set(ref _computerRam, value); }
     public string? ComputerRamTip { get => _computerRamTip; private set => Set(ref _computerRamTip, value); }
     public bool HasFigures { get => _hasFigures; private set => Set(ref _hasFigures, value); }
@@ -74,6 +76,7 @@ public sealed class PanelModel : Observable
         HeadlineTip = report.UnusedCount > 0 ? Text.UnusedItems(report.UnusedCount) : null;
         Summary = report.UnusedCount == 0 && report.Time - report.Since < MonitorReport.UnusedAfter
             ? Text.CountingSince(report.Since) : "";
+        RamBar = (double)report.Memory.UsedBytes / report.Memory.TotalBytes;
         ComputerRam = Strings.RamShare(report.Memory);
         ComputerRamTip = Text.RamAmounts(report.Memory);
         var running = report.Apps.Where(a => a.IsRunning).ToList();
@@ -94,6 +97,7 @@ public sealed class PanelModel : Observable
         Headline = Text.FiguresUnavailable;
         HeadlineTip = null;
         Summary = "";
+        RamBar = 0;
         ComputerRam = Text.FiguresUnavailableHelp;
         ComputerRamTip = null;
     }
@@ -101,6 +105,14 @@ public sealed class PanelModel : Observable
     public void Choose()
     {
         var running = _runningApps();
+        var largest = running.Select(a => a.CommittedBytes).DefaultIfEmpty().Max();
+        ChoiceRow Choice(string id, string name, long? committedBytes, bool chosen)
+        {
+            var row = new ChoiceRow(id, name, committedBytes, largest, chosen, OnChosen);
+            row.Translate(Text);
+            return row;
+        }
+
         var chosen = _settings.Apps.Select(a => a.Id).ToHashSet();
         _allChoices =
         [
@@ -118,13 +130,6 @@ public sealed class PanelModel : Observable
     public void FinishChoosing()
     {
         if (CanGoBack) IsChoosing = false;
-    }
-
-    private ChoiceRow Choice(string id, string name, long? committedBytes, bool chosen)
-    {
-        var row = new ChoiceRow(id, name, committedBytes, chosen, OnChosen);
-        row.Translate(Text);
-        return row;
     }
 
     private void OnChosen(ChoiceRow row)

@@ -27,12 +27,15 @@ glance. Other figures wait until a row is selected or pointed at.
 3. **Open application:** unused items, largest first, then one line for
    everything else. That line opens to list items used in the last hour, with
    started programs as a group of their own. With nothing unused, it is already
-   open.
+   open. Grey bars behind amounts show each item's or group's share of the
+   application's total committed memory. Groups include their nested items.
 4. **Selected item:** how long it has gone unused, with its project folder or
    process ID, and a reminder to check for running or unsaved work. Pointing at
    an item shows its full name, RAM, CPU and full folder path.
-5. **Footer:** share of the computer's RAM in use, and a button to choose
-   applications and language.
+5. **Footer:** the percentage and bar show how much of the computer's RAM is
+   in use. The button opens the application and language picker. In the picker,
+   the largest running application by committed memory sets the full bar width,
+   even when a search hides it.
 
 An item is a Claude session, an Excel instance or, without an adapter, a process.
 An Excel instance is named after its workbook. With several, a count such as "+2"
@@ -46,7 +49,10 @@ is in use.
 
 ## Behaviour
 
-- Clicking outside or pressing Escape closes the panel. Collection continues.
+- Hovering over the tray icon for 150 ms previews the panel without taking
+  keyboard focus. The preview hides after 300 ms outside both the icon and panel.
+- Clicking the icon or the preview activates the panel. Clicking outside or
+  pressing Escape then closes it. Collection continues.
 - One application and one item are open at a time.
 - The panel grows with its content up to the available screen height, then the
   list scrolls while the headline and footer stay in place.

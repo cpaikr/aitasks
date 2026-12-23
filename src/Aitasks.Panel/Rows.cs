@@ -53,6 +53,8 @@ public sealed class ItemRow(ProcessKey key, Action<ItemRow> opened) : Observable
 {
     private string _name = "", _amount = "", _detail = "", _tip = "", _others = "";
     private bool _isOpen;
+    private double _bar;
+    public double Bar { get => _bar; private set => Set(ref _bar, value); }
 
     public ProcessKey Key { get; } = key;
     public string Name { get => _name; private set => Set(ref _name, value); }
@@ -70,7 +72,7 @@ public sealed class ItemRow(ProcessKey key, Action<ItemRow> opened) : Observable
         set { if (Set(ref _isOpen, value) && value) opened(this); }
     }
 
-    public void Update(ItemUsage item, Strings text)
+    public void Update(ItemUsage item, Strings text, long appBytes)
     {
         IReadOnlyList<string> names = item switch
         {
@@ -82,6 +84,7 @@ public sealed class ItemRow(ProcessKey key, Action<ItemRow> opened) : Observable
         Name = names[0];
         Others = names.Count > 1 ? $"+{names.Count - 1}" : "";
         Amount = Strings.Bytes(item.CommittedBytes);
+        Bar = appBytes > 0 ? (double)item.CommittedBytes / appBytes : 0;
 
         var unused = item.UnusedFor < TimeSpan.FromMinutes(1) ? text.InUse : text.UnusedFor(item.UnusedFor);
         var origin = item.Kind switch
@@ -115,6 +118,8 @@ public sealed class GroupRow(Action<ItemRow> opened, GroupRow? inner = null) : O
 {
     private string _name = "", _amount = "";
     private bool _isOpen, _isVisible;
+    private double _bar;
+    public double Bar { get => _bar; private set => Set(ref _bar, value); }
 
     public string Name { get => _name; private set => Set(ref _name, value); }
     public string Amount { get => _amount; private set => Set(ref _amount, value); }
@@ -133,13 +138,15 @@ public sealed class GroupRow(Action<ItemRow> opened, GroupRow? inner = null) : O
     }
 
     /// <param name="innerBytes">What the inner group holds.</param>
-    public void Update(string name, IReadOnlyList<ItemUsage> items, Strings text, bool reorder, long innerBytes = 0)
+    public void Update(string name, IReadOnlyList<ItemUsage> items, Strings text, bool reorder, long appBytes, long innerBytes = 0)
     {
         Name = name;
-        Amount = Strings.Bytes(items.Sum(i => i.CommittedBytes) + innerBytes);
+        var bytes = items.Sum(i => i.CommittedBytes) + innerBytes;
+        Amount = Strings.Bytes(bytes);
+        Bar = appBytes > 0 ? (double)bytes / appBytes : 0;
         IsVisible = items.Count > 0 || Inner is { IsVisible: true };
         Sync(Items, [.. items.OrderByDescending(i => i.CommittedBytes)], r => r.Key, i => i.Key,
-            i => new ItemRow(i.Key, opened), (r, i) => r.Update(i, text), reorder);
+            i => new ItemRow(i.Key, opened), (r, i) => r.Update(i, text, appBytes), reorder);
     }
 }
 
@@ -189,13 +196,14 @@ public sealed class AppRow : Observable
         Name = app.Name;
         NamesUnavailable = app.NamesUnavailable;
         Amount = Strings.Bytes(app.UnusedBytes);
-        Tip = app.Name + Environment.NewLine + text.UnusedOf(app.UnusedBytes, app.CommittedBytes);
+        var appBytes = app.CommittedBytes;
+        Tip = app.Name + Environment.NewLine + text.UnusedOf(app.UnusedBytes, appBytes);
         HasUnused = app.UnusedBytes > 0;
         Bar = mostUnused > 0 ? (double)app.UnusedBytes / mostUnused : 0;
         Sync(Unused, [.. app.Unused.OrderByDescending(i => i.CommittedBytes)], r => r.Key, i => i.Key,
-            i => new ItemRow(i.Key, CloseOtherItems), (r, i) => r.Update(i, text), reorder);
-        Started.Update(text.StartedPrograms, app.Started, text, reorder);
-        Rest.Update(text.EverythingElse, [.. app.RecentlyUsed], text, reorder, app.Started.Sum(i => i.CommittedBytes));
+            i => new ItemRow(i.Key, CloseOtherItems), (r, i) => r.Update(i, text, appBytes), reorder);
+        Started.Update(text.StartedPrograms, app.Started, text, reorder, appBytes);
+        Rest.Update(text.EverythingElse, [.. app.RecentlyUsed], text, reorder, appBytes, app.Started.Sum(i => i.CommittedBytes));
     }
 
     private void CloseOtherItems(ItemRow opened)
@@ -206,13 +214,14 @@ public sealed class AppRow : Observable
 }
 
 /// <param name="committedBytes">Null when the application is not running.</param>
-public sealed class ChoiceRow(string id, string name, long? committedBytes, bool isChosen, Action<ChoiceRow> changed) : Observable
+public sealed class ChoiceRow(string id, string name, long? committedBytes, long largest, bool isChosen, Action<ChoiceRow> changed) : Observable
 {
     private bool _isChosen = isChosen;
     private string _figure = "";
 
     public string Id { get; } = id;
     public string Name { get; } = name;
+    public double Bar { get; } = largest > 0 ? (double)(committedBytes ?? 0) / largest : 0;
     public string Figure { get => _figure; private set => Set(ref _figure, value); }
     public bool IsChosen
     {
