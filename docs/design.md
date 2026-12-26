@@ -1,7 +1,8 @@
 # Panel design
 
 How the aitasks panel looks and behaves. [PLAN.md](../PLAN.md) owns scope and
-decisions. Names and figures in the picture are invented.
+decisions. Names and figures in the picture are invented. It predates grouped
+processes and the list of applications that are not tracked.
 
 ![On opening, with one session selected, and in Korean](panel.png)
 
@@ -33,15 +34,23 @@ glance. Other figures wait until a row is selected or pointed at.
    executable when relevant, and a reminder to check for running or unsaved
    work. Pointing at an item shows its full name, RAM, CPU and full folder path.
 5. **Footer:** the percentage and bar show how much of the computer's RAM is
-   in use. The button opens the application and language picker. In the picker,
+   in use. Clicking them lists the running applications that are not tracked,
+   below the others and largest first, until the panel closes. These rows show
+   all the memory an application holds, with grey bars, because orange marks
+   unused memory. They open like the others. Each process counts once, under its
+   own program. The button opens the application and language picker. In the picker,
    the largest running application by committed memory sets the full bar width,
    even when a search hides it.
 
-An item is a Claude session, an Excel instance or a process. Process rows keep
-the PID visible even when a long name is cut short. Chrome and T3 Code show
-recognized roles in place of the executable. Pointing at the row shows both.
-Several renderers can have the same role. A PID identifies the process but
-does not tell us which tab or conversation it serves.
+An item is a Claude session, an Excel instance or a process. Two or more
+processes that nothing tells apart share a line with a count, such as "Web pages
+(11)", and opening it lists each with its PID. Chrome and T3 Code processes are
+grouped by role: web pages, extensions, windows, and the app itself. Others are
+grouped by executable. A process with a name of its own always keeps its own line.
+Chrome tabs get names from Chrome's Task Manager, with the time they were read.
+Without names, the open group says how to get them.
+A Claude session that another application started is one item with everything it
+runs, listed under started programs.
 An Excel instance is named after its workbook. With several, a count such as "+2"
 follows the first name, and pointing at the row lists them all, because they
 share memory and closing the instance closes every one.
@@ -77,6 +86,7 @@ is in use.
 | Value cannot be measured | "Unknown", never an estimate |
 | Adapter fails | Basic figures stay, with "Some names are unavailable" |
 | Session without a name | "Unnamed session" |
+| Chrome tab without a name | "Web page" with its PID, or part of "Web pages" |
 | ChatGPT opened | Its total, with "Per-chat figures unavailable" |
 | Excel instance without a visible window | "Hidden" beside the name even when trimmed, "No visible window" in details |
 | Excel instance with an xllock record | Selection and tooltip show launch mode, last tracked step or outcome and, when known, local tracking end time |

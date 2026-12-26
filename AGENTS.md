@@ -8,13 +8,14 @@ decisions and the next action.
 - Any application can be monitored. Keep application-specific code inside
   adapters. Core monitoring must work without one, and a failing adapter must
   not hide an application's basic figures.
-- The window and the agent command must report the same data.
+- The window and the agent command must report the same data. The one exception
+  is the list of applications the user has not chosen, which only the window shows.
 - Show what cannot be measured as unknown. Do not estimate it.
 - Do not add the ability to close processes without the owner's decision.
 
 ## Privacy
 
-Session names, folder paths and workbook names can identify clients. Keep them
+Session names, folder paths, workbook names and tab names can identify clients. Keep them
 on the local machine and out of commits, test data, issues and requests to
 outside services. Use invented names in tests. Never read the `.key` files in
 `~/.claude/sessions`.

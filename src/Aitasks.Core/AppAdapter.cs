@@ -27,5 +27,7 @@ public enum ReportedState
 /// <param name="Names">Empty when unknown. Several when things the application keeps together share the item.</param>
 /// <param name="IdleSince">When the application says the item became idle.</param>
 /// <param name="HasNoWindow">The item is known to have nothing on screen.</param>
+/// <param name="NamesReadAt">When names were read that may have changed since. Null when they are current.</param>
 public sealed record ItemDetails(ItemKind Kind, IReadOnlyList<string> Names, string? Folder, ReportedState State,
-    DateTimeOffset? IdleSince, bool HasNoWindow = false, ProcessRole? Role = null, ExcelSession? ExcelSession = null);
+    DateTimeOffset? IdleSince, bool HasNoWindow = false, ProcessRole? Role = null, ExcelSession? ExcelSession = null,
+    DateTimeOffset? NamesReadAt = null);

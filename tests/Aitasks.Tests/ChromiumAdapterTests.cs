@@ -49,6 +49,55 @@ public class ChromiumAdapterTests
         Assert.DoesNotContain("--private", json.GetRawText());
     }
 
+    private static readonly DateTimeOffset ReadAt = new(2027, 1, 4, 9, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Names_come_from_chromes_task_manager_and_leave_incognito_out()
+    {
+        ChromeTasks? tasks = null;
+        var adapter = new ChromiumAdapter(key => key.Id == 1 ? [] : ["--type=renderer"], () => tasks);
+        ProcessSample[] samples = [.. Enumerable.Range(1, 6).Select(i => Process(i, i == 1 ? 0 : 1, "chrome.exe"))];
+        IReadOnlyList<string> Names(int id) => adapter.Read(samples).Items[samples[id - 1].Key].Names;
+        Assert.Empty(Names(2));
+
+        // "3" is also a running process, but the whole column has to match.
+        tasks = new(ReadAt,
+        [
+            ["Tab: Example: one", "18,300K", "3", "2"],
+            ["Tab: Example two", "", "", ""],
+            ["Subframe: https://example.com/", "", "", ""],
+            ["Incognito Tab: Private", "9K", "0", "3"],
+            ["시크릿 탭: Private", "9K", "0", "4"],
+            ["탭: 예시", "9K", "0", "5"],
+        ]);
+        Assert.Equal(["Example: one", "Example two", "Subframe: https://example.com/"], Names(2));
+        Assert.Empty(Names(3));
+        Assert.Empty(Names(4));
+        Assert.Equal(["예시"], Names(5));
+        Assert.Empty(Names(6));
+        Assert.Equal(ReadAt, adapter.Read(samples).Items[samples[1].Key].NamesReadAt);
+
+        // A table that lists other processes says nothing about these, and one that lists a
+        // process without a usable name replaces its old one.
+        tasks = new(ReadAt, [["Tab: Elsewhere", "9K", "0", "99"]]);
+        Assert.Equal(["예시"], Names(5));
+        tasks = new(ReadAt, [["Incognito Tab: Private", "9K", "0", "5"]]);
+        Assert.Empty(Names(5));
+        Assert.Equal(3, Names(2).Count);
+
+        // The same reading must not name a new process that was given an old ID.
+        samples[1] = Process(2, 1, "chrome.exe", start: 50);
+        Assert.Empty(Names(2));
+    }
+
+    [Fact]
+    public void T3_windows_are_not_called_web_pages()
+    {
+        var process = Process(1, 0, "T3 Code (Beta).exe");
+        var adapter = new ChromiumAdapter(_ => ["--type=renderer"]);
+        Assert.Equal(ProcessRole.Window, adapter.Read([process]).Items[process.Key].Role);
+    }
+
     [Fact]
     public void Failed_reads_retry_and_cached_roles_do_not_follow_reused_ids()
     {

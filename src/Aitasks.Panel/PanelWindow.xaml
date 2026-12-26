@@ -260,24 +260,38 @@
                       ToolTip="{Binding Tip}" AutomationProperties.HelpText="{Binding Tip, TargetNullValue=''}">
           <DockPanel Margin="8,3">
             <ContentControl DockPanel.Dock="Right" Content="{Binding Amount}" Style="{StaticResource AmountCell}" />
-            <TextBlock Text="{Binding Name}" Style="{StaticResource NameText}" Foreground="{DynamicResource Quiet}" />
+            <DockPanel HorizontalAlignment="Left">
+              <TextBlock x:Name="Suffix" DockPanel.Dock="Right" Text="{Binding Suffix}" Style="{StaticResource QuietText}" Margin="4,0,0,0" />
+              <TextBlock Text="{Binding Name}" Style="{StaticResource NameText}" Foreground="{DynamicResource Quiet}" />
+            </DockPanel>
           </DockPanel>
         </ToggleButton>
         <StackPanel Margin="10,0,0,0" Visibility="{Binding IsOpen, Converter={StaticResource WhenTrue}}">
+          <TextBlock x:Name="Hint" Text="{Binding Hint}" Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="8,2,8,4" />
           <ItemsControl ItemsSource="{Binding Items}" Focusable="False" />
           <ContentControl Content="{Binding Inner}" Focusable="False" />
         </StackPanel>
       </StackPanel>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Suffix}" Value="">
+          <Setter TargetName="Suffix" Property="Visibility" Value="Collapsed" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Hint}" Value="">
+          <Setter TargetName="Hint" Property="Visibility" Value="Collapsed" />
+        </DataTrigger>
+      </DataTemplate.Triggers>
     </DataTemplate>
 
     <DataTemplate DataType="{x:Type local:AppRow}">
       <StackPanel>
         <ToggleButton Style="{StaticResource OpeningRow}" IsChecked="{Binding IsOpen}" ToolTip="{Binding Tip}"
                       AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Tip}" Margin="6,0">
-          <StackPanel Margin="8,5,8,7">
+          <StackPanel x:Name="Summary" Margin="8,5,8,7">
             <DockPanel>
               <Path x:Name="Chevron" DockPanel.Dock="Right" Data="M0,0 L3.5,3.5 L0,7" Width="8" Height="8" Margin="6,0,0,0" Style="{StaticResource Stroke}" />
-              <TextBlock DockPanel.Dock="Right" Text="{Binding Amount}" Style="{StaticResource QuietText}" Margin="8,0,0,0" />
+              <TextBlock x:Name="UnusedAmount" DockPanel.Dock="Right" Text="{Binding Amount}" Style="{StaticResource QuietText}" Margin="8,0,0,0" />
+              <!-- Grey, because orange marks unused memory only. -->
+              <ContentControl x:Name="TotalAmount" DockPanel.Dock="Right" Content="{Binding Amount}" Style="{StaticResource AmountCell}" Visibility="Collapsed" />
               <TextBlock x:Name="AppName" Text="{Binding Name}" Style="{StaticResource NameText}" FontWeight="SemiBold" />
             </DockPanel>
             <ProgressBar x:Name="Bar" Value="{Binding Bar, Mode=OneWay}" Style="{StaticResource Share}" Margin="0,4,0,0" />
@@ -301,6 +315,14 @@
           <Setter TargetName="Bar" Property="Visibility" Value="Collapsed" />
           <Setter TargetName="AppName" Property="FontWeight" Value="Normal" />
           <Setter TargetName="AppName" Property="Foreground" Value="{DynamicResource Quiet}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsTracked}" Value="False">
+          <Setter TargetName="Bar" Property="Visibility" Value="Collapsed" />
+          <Setter TargetName="Summary" Property="Margin" Value="8,3" />
+          <Setter TargetName="AppName" Property="FontWeight" Value="Normal" />
+          <Setter TargetName="AppName" Property="Foreground" Value="{DynamicResource Ink}" />
+          <Setter TargetName="UnusedAmount" Property="Visibility" Value="Collapsed" />
+          <Setter TargetName="TotalAmount" Property="Visibility" Value="Visible" />
         </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
@@ -328,11 +350,29 @@
             <Path Data="M1,4 H5.5 M9.5,4 H13 M1,10 H3.5 M7.5,10 H13 M7.5,2 A2,2 0 1 0 7.5,6 A2,2 0 1 0 7.5,2 M5.5,8 A2,2 0 1 0 5.5,12 A2,2 0 1 0 5.5,8"
                   Style="{StaticResource Stroke}" />
           </Button>
-          <Grid HorizontalAlignment="Left">
-            <ProgressBar Style="{StaticResource DataBar}" Value="{Binding RamBar, Mode=OneWay}" />
-            <TextBlock Text="{Binding ComputerRam}" ToolTip="{Binding ComputerRamTip}" AutomationProperties.HelpText="{Binding ComputerRamTip, TargetNullValue=''}"
-                     Style="{StaticResource QuietText}" Foreground="{DynamicResource Ink}" Margin="3,0" TextWrapping="Wrap" />
-          </Grid>
+          <ToggleButton Style="{StaticResource OpeningRow}" IsChecked="{Binding IsShowingOthers}" IsEnabled="{Binding HasFigures}" Margin="-6,0,6,0"
+                        ToolTip="{Binding ComputerRamTip}" AutomationProperties.Name="{Binding ComputerRam}"
+                        AutomationProperties.HelpText="{Binding ComputerRamTip, TargetNullValue=''}">
+            <DockPanel Margin="6,3">
+              <DockPanel DockPanel.Dock="Right" Visibility="{Binding HasFigures, Converter={StaticResource WhenTrue}}">
+                <Path DockPanel.Dock="Right" Width="8" Height="8" Margin="6,0,0,0">
+                  <Path.Style>
+                    <Style TargetType="Path" BasedOn="{StaticResource Stroke}">
+                      <Setter Property="Data" Value="M0,0 L3.5,3.5 L0,7" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsShowingOthers}" Value="True"><Setter Property="Data" Value="M0,2 L3.5,5.5 L7,2" /></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Path.Style>
+                </Path>
+                <TextBlock Text="{Binding Text.NotTracked}" Style="{StaticResource QuietText}" HorizontalAlignment="Right" />
+              </DockPanel>
+              <Grid HorizontalAlignment="Left">
+                <ProgressBar Style="{StaticResource DataBar}" Value="{Binding RamBar, Mode=OneWay}" />
+                <TextBlock Text="{Binding ComputerRam}" Style="{StaticResource QuietText}" Foreground="{DynamicResource Ink}" Margin="3,0" TextWrapping="Wrap" />
+              </Grid>
+            </DockPanel>
+          </ToggleButton>
         </DockPanel>
       </Border>
       <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
@@ -340,6 +380,15 @@
           <TextBlock Text="{Binding Text.NoneRunning}" Style="{StaticResource QuietText}" TextWrapping="Wrap" Margin="14,4"
                      Visibility="{Binding NoneRunning, Converter={StaticResource WhenTrue}}" />
           <ItemsControl ItemsSource="{Binding Apps}" Focusable="False" />
+          <StackPanel Visibility="{Binding IsShowingOthers, Converter={StaticResource WhenTrue}}">
+            <Border BorderBrush="{DynamicResource Rule}" BorderThickness="0,1,0,0" Margin="0,4,0,0" Padding="14,6,14,2">
+              <DockPanel Background="Transparent" ToolTip="{Binding Text.NotTrackedTip}">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding OthersAmount}" Style="{StaticResource QuietText}" Margin="8,0,3,0" />
+                <TextBlock Text="{Binding Text.NotTracked}" FontWeight="SemiBold" AutomationProperties.HelpText="{Binding Text.NotTrackedTip}" />
+              </DockPanel>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Others}" Focusable="False" />
+          </StackPanel>
         </StackPanel>
       </ScrollViewer>
     </DockPanel>

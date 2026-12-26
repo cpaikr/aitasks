@@ -31,9 +31,9 @@ public sealed class UsageMonitor(
     /// <param name="Time">The same moment as in <see cref="State.Time"/>.</param>
     private readonly record struct IdleStart(DateTimeOffset Reported, DateTimeOffset Time);
 
-    public static UsageMonitor ForThisComputer(Action<Exception>? adapterFailed = null) =>
+    public static UsageMonitor ForThisComputer(Action<Exception>? adapterFailed = null, Func<ChromeTasks?>? readChromeTasks = null) =>
         new(ProcessSnapshot.Take, SystemMemory.Read, new ProgramInfo(), TimeProvider.System,
-            [ClaudeAdapter.ForThisUser(), ExcelAdapter.ForThisComputer(), ChromiumAdapter.ForThisComputer()], adapterFailed);
+            [ClaudeAdapter.ForThisUser(), ExcelAdapter.ForThisComputer(), ChromiumAdapter.ForThisComputer(readChromeTasks)], adapterFailed);
 
     public void Sample()
     {
@@ -70,16 +70,22 @@ public sealed class UsageMonitor(
         }
     }
 
-    public MonitorReport Report(IReadOnlyList<SelectedApp> selection)
+    /// <param name="includeOthers">Also report the applications that were not chosen.</param>
+    public MonitorReport Report(IReadOnlyList<SelectedApp> selection, bool includeOthers = false)
     {
         lock (_lock)
         {
             var state = Current();
             var assigned = state.Tree.Assign(selection.Select(a => a.Id).ToHashSet());
             var apps = selection.Select(app => Usage(app, assigned[app.Id].ToList(), state)).ToList();
-            return new MonitorReport(state.ClockTime, state.ClockTime - (state.Time - state.Since), state.Memory, apps);
+            return new MonitorReport(state.ClockTime, state.ClockTime - (state.Time - state.Since), state.Memory, apps,
+                includeOthers ? Others(assigned.SelectMany(a => a).Select(a => a.Process.Key).ToHashSet(), state) : null);
         }
     }
+
+    private List<AppUsage> Others(HashSet<ProcessKey> counted, State state) =>
+        [.. state.Tree.Samples.Where(p => !counted.Contains(p.Key)).GroupBy(state.Tree.AppIdOf)
+            .Select(group => Usage(new SelectedApp(group.Key, NameOf(group, state.Tree)), [.. group.Select(p => (p, Belonging.Own))], state))];
 
     /// <summary>Applications running now, largest first.</summary>
     public IReadOnlyList<RunningApp> RunningApps()
@@ -136,19 +142,20 @@ public sealed class UsageMonitor(
         var own = processes.Where(p => p.Belonging == Belonging.Own).Select(p => p.Process).ToList();
         var started = processes.Where(p => p.Belonging == Belonging.Started).Select(p => p.Process).ToList();
         var ownKeys = own.Select(p => p.Key).ToHashSet();
+        var startedKeys = started.Select(p => p.Key).ToHashSet();
 
         // A process role labels one row. It must never absorb children or change activity.
-        ProcessKey? ItemOf(ProcessSample process)
+        ProcessKey? ItemOf(ProcessSample process, HashSet<ProcessKey> among)
         {
             var steps = 0;
             for (var at = process; at is not null && steps <= state.Tree.Samples.Count; at = state.Tree.ParentOf(at), steps++)
-                if (ownKeys.Contains(at.Key) && state.Details.GetValueOrDefault(at.Key)?.Kind is ItemKind.Session or ItemKind.Workbook)
+                if (among.Contains(at.Key) && state.Details.GetValueOrDefault(at.Key)?.Kind is ItemKind.Session or ItemKind.Workbook)
                     return at.Key;
             return null;
         }
 
-        var ownByItem = own.ToLookup(ItemOf);
-        var startedByItem = started.ToLookup(ItemOf);
+        var ownByItem = own.ToLookup(p => ItemOf(p, ownKeys));
+        var startedByItem = started.ToLookup(p => ItemOf(p, ownKeys));
         var items = ownByItem.Where(g => g.Key is not null)
             .Select(g => DescribedItem(g.Key!.Value, [.. g], [.. startedByItem[g.Key]], state))
             .ToList();
@@ -156,8 +163,13 @@ public sealed class UsageMonitor(
         if (items.Count == 0) items.AddRange(rest.Select(p => ProcessItem(p, state)));
         else if (rest.Count > 0) items.Add(RestItem(app.Name, rest, state.Time));
 
-        var namesUnavailable = state.Incomplete.Any(adapter => own.Any(p => adapter.AppliesTo(p.ImageName)));
-        return new AppUsage(app.Id, app.Name, Sorted(items), Sorted(started.Select(p => ProcessItem(p, state))), namesUnavailable);
+        // A session started by another application, such as Claude in T3 Code, is one item with
+        // everything it runs. All of it is already listed apart from the application's own.
+        var startedItems = started.ToLookup(p => ItemOf(p, startedKeys))
+            .SelectMany(g => g.Key is { } key ? [DescribedItem(key, [.. g], [], state)] : g.Select(p => ProcessItem(p, state)));
+
+        var namesUnavailable = state.Incomplete.Any(adapter => processes.Any(p => adapter.AppliesTo(p.Process.ImageName)));
+        return new AppUsage(app.Id, app.Name, Sorted(items), Sorted(startedItems), namesUnavailable);
     }
 
     private ItemUsage DescribedItem(ProcessKey key, List<ProcessSample> processes, List<ProcessSample> started, State state)
@@ -196,9 +208,10 @@ public sealed class UsageMonitor(
     private ItemUsage ProcessItem(ProcessSample process, State state)
     {
         var activity = _activity[process.Key];
-        return new ItemUsage(process.Key, ItemKind.Process, [process.ImageName], null, process.CommittedBytes,
+        var details = state.Details.GetValueOrDefault(process.Key);
+        return new ItemUsage(process.Key, ItemKind.Process, details is { Names.Count: > 0 } ? details.Names : [process.ImageName], null, process.CommittedBytes,
             process.InRamBytes, activity.CpuShare, state.Time - activity.LastUsed,
-            Role: state.Details.GetValueOrDefault(process.Key)?.Role);
+            Role: details?.Role, NamesReadAt: details?.NamesReadAt);
     }
 
     private static List<ItemUsage> Sorted(IEnumerable<ItemUsage> items) =>

@@ -133,6 +133,31 @@ between versions. Unrecognized processes keep their executable and PID.
 The reader caches only the role for a process ID and start time. Command
 lines can contain private data and stay out of reports and logs.
 
+### Chrome tab names
+
+Windows, 24 and 26 December 2026, Chrome 159 with separate test profiles and
+invented pages. The process list and command lines do not say which tab a process
+holds. Two documented routes are closed: the
+[processes API](https://developer.chrome.com/docs/extensions/reference/api/processes)
+for extensions is limited to the Dev channel, and since Chrome 136 the
+[remote debugging switches](https://developer.chrome.com/blog/remote-debugging-port)
+do not work with the default profile.
+
+Chrome's Task Manager (Shift+Esc) shows the task and process ID of every tab and
+exposes its table to Windows UI Automation.
+
+- All rows could be read, including those scrolled out of view, with the window
+  open, covered or minimized. While minimized, the table is only in the
+  unfiltered automation tree.
+- Tasks that share a process follow the first, and only the first shows the ID.
+- Task names start with a prefix in Chrome's language, such as "Tab: ". Incognito
+  tasks have prefixes of their own, so they can be left out.
+- A reading took 6 to 250 ms. Rows can change order meanwhile, so the reader
+  checks the order again before it accepts them.
+
+Not measured: whether reading this window makes Chrome itself use more memory.
+English and Korean were tested. Other languages leave the tabs unnamed.
+
 ### Cost of the monitor
 
 First working build, Release, same PC, about 240 processes in the login session:

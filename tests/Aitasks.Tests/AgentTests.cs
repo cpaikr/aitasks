@@ -40,6 +40,17 @@ public class AgentTests
         Assert.False(root.GetProperty("applications")[1].GetProperty("running").GetBoolean());
     }
 
+    [Fact]
+    public void Applications_that_were_not_chosen_stay_out_of_the_json()
+    {
+        var page = Item(1, ItemKind.Process, ["Example page"], 200, 5) with { Role = ProcessRole.Renderer, NamesReadAt = Now };
+        var json = Encoding.UTF8.GetString(AgentReport.ToJson(new MonitorReport(Now, Now, new SystemMemory(8, 16),
+            [new AppUsage("a", "A", [page], [])], [new AppUsage("b", "Secret", [], [])])));
+        Assert.DoesNotContain("Secret", json);
+        Assert.Equal(Now, JsonDocument.Parse(json).RootElement.GetProperty("applications")[0].GetProperty("items")[0]
+            .GetProperty("namesReadAt").GetDateTimeOffset());
+    }
+
     private static string NewName() => "aitasks-test-" + Guid.NewGuid();
 
     [Fact]

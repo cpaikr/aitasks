@@ -18,11 +18,17 @@ public enum ItemKind
 
 public enum ProcessRole
 {
-    Main, Server, ServerHelper, Renderer, Extension, Gpu, Network, Audio, Storage, Utility, CrashHandler,
+    Main, Server, ServerHelper,
+    /// <summary>One or more web pages in a browser.</summary>
+    Renderer,
+    /// <summary>A desktop app's own window, or a page open inside it. The two look the same from outside.</summary>
+    Window,
+    Extension, Gpu, Network, Audio, Storage, Utility, CrashHandler,
 }
 
 /// <param name="Names">Empty when unknown. Several when the item holds several things.</param>
 /// <param name="HasNoWindow">The item is known to have nothing on screen.</param>
+/// <param name="NamesReadAt">When names were read that may have changed since. Null when they are current.</param>
 public sealed record ItemUsage(
     ProcessKey Key,
     ItemKind Kind,
@@ -34,7 +40,8 @@ public sealed record ItemUsage(
     TimeSpan UnusedFor,
     bool HasNoWindow = false,
     ProcessRole? Role = null,
-    ExcelSession? ExcelSession = null);
+    ExcelSession? ExcelSession = null,
+    DateTimeOffset? NamesReadAt = null);
 
 /// <summary>Own items and started programs are both counted in the totals.</summary>
 /// <param name="NamesUnavailable">An adapter could not read some of the names.</param>
@@ -48,11 +55,16 @@ public sealed record AppUsage(string Id, string Name, IReadOnlyList<ItemUsage> I
 }
 
 /// <param name="Since">When collection began. Nothing can be reported as unused from before this.</param>
+/// <param name="Others">
+/// Applications that were not chosen, when asked for. Each process counts once, under its own
+/// program, and processes already counted under a chosen application are left out.
+/// </param>
 public sealed record MonitorReport(
     DateTimeOffset Time,
     DateTimeOffset Since,
     SystemMemory Memory,
-    IReadOnlyList<AppUsage> Apps)
+    IReadOnlyList<AppUsage> Apps,
+    IReadOnlyList<AppUsage>? Others = null)
 {
     public static readonly TimeSpan UnusedAfter = TimeSpan.FromHours(1);
     public long UnusedBytes => Apps.Sum(a => a.UnusedBytes);

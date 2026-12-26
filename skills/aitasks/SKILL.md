@@ -28,11 +28,17 @@ running, ask the user to start it. Figures start from that moment.
 - **`items`**: a `session`, a `workbook`, a plain `process`, or `rest`, which is
   what remains of the application. Workbooks open in the same Excel
   share one item, and its memory cannot be split between them.
-- **`role`**: optional process role for Chrome and T3 Code, such as `renderer`,
-  `gpu` or `server`. Use `processId` to distinguish processes with the same
-  role. A role cannot identify a particular tab or conversation.
+- **`role`**: optional process role for Chrome and T3 Code, such as `renderer`
+  (web pages), `window` (T3 Code's own window or a page in it), `extension`, `gpu`
+  or `server`. Use `processId` to distinguish processes with the same role.
+- **`namesReadAt`**: present when `names` holds Chrome tab or extension names. They
+  were correct at that time, and a tab may have moved to another page since.
+  Without it, a `renderer` is some web page: do not guess which. The user can
+  press Shift+Esc in Chrome to make the names available. Incognito tabs never
+  have names.
 - **`startedPrograms`**: programs the application started, such as compilers.
-  They count towards `committedBytes` but never as unused.
+  They count towards `committedBytes` but never as unused. A Claude `session`
+  here includes the memory of everything it runs.
 - **`noVisibleWindow`**: Excel is running without a window the user can see.
 - **`excelSession`**: optional details about the launch of this Excel instance.
   If absent, its origin is unknown. A match has `origin` set to `xllock` and

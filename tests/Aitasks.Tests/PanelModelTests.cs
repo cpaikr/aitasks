@@ -12,8 +12,8 @@ public class PanelModelTests
 
     private PanelModel Model(params RunningApp[] running) => new(_saved, s => _saved = s, () => running);
 
-    private static ItemUsage Item(int id, long megabytes, double unusedHours) =>
-        new(new ProcessKey(id, id), ItemKind.Process, ["a.exe"], null, megabytes * Megabyte, megabytes * Megabyte / 2, null, TimeSpan.FromHours(unusedHours));
+    private static ItemUsage Item(int id, long megabytes, double unusedHours, string? name = null) =>
+        new(new ProcessKey(id, id), ItemKind.Process, [name ?? $"p{id}.exe"], null, megabytes * Megabyte, megabytes * Megabyte / 2, null, TimeSpan.FromHours(unusedHours));
 
     private static AppUsage App(string id, params ItemUsage[] items) => new(id, id, items, []);
 
@@ -84,9 +84,9 @@ public class PanelModelTests
     {
         var model = Model();
         model.Show(Report(5, App("a", Item(7, 200, 2))), reorder: true);
-        var row = model.Apps[0].Unused[0];
-        Assert.Equal(("a.exe", "PID 7", "Unused for 2h 00m"), (row.Name, row.Suffix, row.Detail));
-        Assert.Equal(["a.exe", "Committed: 200 MB", "In RAM: 100 MB", "CPU: Unknown", "Process ID: 7"], row.Tip.Split(Environment.NewLine));
+        var row = (ItemRow)model.Apps[0].Unused[0];
+        Assert.Equal(("p7.exe", "PID 7", "Unused for 2h 00m"), (row.Name, row.Suffix, row.Detail));
+        Assert.Equal(["p7.exe", "Committed: 200 MB", "In RAM: 100 MB", "CPU: Unknown", "Process ID: 7"], row.Tip!.Split(Environment.NewLine));
     }
 
     [Fact]
@@ -114,14 +114,74 @@ public class PanelModelTests
         var model = Model();
         model.Show(Report(5, App("a", Item(1, 10, 2) with { Role = ProcessRole.Renderer },
             Item(2, 20, 2) with { Role = ProcessRole.Renderer })), reorder: true);
-        var rows = model.Apps.Single().Unused;
-        Assert.Equal(["PID 2", "PID 1"], rows.Select(i => i.Suffix));
-        Assert.All(rows, r => Assert.Equal("Renderer", r.Name));
-        Assert.StartsWith("Renderer · a.exe", rows[0].Tip);
-        Assert.EndsWith("Process ID: 2", rows[0].Tip);
+        var group = (GroupRow)model.Apps.Single().Unused.Single();
+        Assert.Equal(("Web pages", "(2)", "30 MB"), (group.Name, group.Suffix, group.Amount));
+        Assert.Contains("Shift+Esc", group.Hint);
+        Assert.Equal(["PID 2", "PID 1"], group.Items.Select(i => i.Suffix));
+        Assert.All(group.Items, r => Assert.Equal("Web page", r.Name));
+        var row = (ItemRow)group.Items[0];
+        Assert.StartsWith("Web page · p2.exe", row.Tip);
+        Assert.EndsWith("Process ID: 2", row.Tip);
         model.LanguageIndex = (int)LanguageChoice.Korean;
-        Assert.Equal(("렌더러", "PID 2"), (rows[0].Name, rows[0].Suffix));
-        Assert.EndsWith("a.exe", rows[0].Detail);
+        Assert.Equal(("웹페이지", "웹페이지", "PID 2"), (group.Name, row.Name, row.Suffix));
+        Assert.EndsWith("p2.exe", row.Detail);
+    }
+
+    [Fact]
+    public void Processes_that_look_the_same_share_a_line_and_named_ones_do_not()
+    {
+        static ItemUsage Role(int id, long megabytes, ProcessRole role) => Item(id, megabytes, 2, "x.exe") with { Role = role };
+        var model = Model();
+        var named = Role(1, 90, ProcessRole.Renderer) with { Names = ["Example page", "Other page"], NamesReadAt = Now };
+        var app = App("Browser", named, Role(2, 50, ProcessRole.Renderer), Role(3, 60, ProcessRole.Renderer),
+            Role(4, 30, ProcessRole.Gpu), Role(5, 10, ProcessRole.Main), Role(6, 5, ProcessRole.Extension),
+            Item(7, 2, 2, "x.exe"), Item(8, 1, 2, "X.exe")) with
+        {
+            // A browser started by this application is not part of it.
+            Started = [Role(9, 40, ProcessRole.Gpu), Role(10, 40, ProcessRole.Renderer),
+                Item(11, 20, 2) with { Kind = ItemKind.Session, Names = ["Session"] }],
+        };
+        model.Show(Report(5, app), reorder: true);
+        var row = model.Apps.Single();
+        Assert.Equal([("Web pages", "(2)"), ("Example page", "+1"), ("Browser app", "(2)"), ("Extension", "PID 6"), ("x.exe", "(2)")],
+            row.Unused.Select(r => (r.Name, r.Suffix)));
+        Assert.Equal($"Unused for 2h 00m · Name read at {Now.LocalDateTime:HH:mm}", ((ItemRow)row.Unused[1]).Detail);
+        Assert.Equal([("x.exe", "(2)"), ("Session", "")], row.Started.Items.Select(r => (r.Name, r.Suffix)));
+
+        // Items in different groups still take turns.
+        var (first, second) = (((GroupRow)row.Unused[0]).Items[0], ((GroupRow)row.Unused[2]).Items[0]);
+        first.IsOpen = true;
+        second.IsOpen = true;
+        Assert.False(first.IsOpen);
+
+        // A group left with one item becomes that item.
+        model.Show(Report(5, App("Browser", named, Role(2, 50, ProcessRole.Renderer))), reorder: false);
+        Assert.Equal(["Example page", "Web page"], row.Unused.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void Applications_that_are_not_tracked_show_their_total_when_asked_for()
+    {
+        var model = Model();
+        var refreshes = 0;
+        model.SelectionChanged += () => refreshes++;
+        var report = Report(5, App("a", Item(1, 200, 2))) with { Others = [App("b", Item(2, 100, 0)), App("c", Item(3, 300, 2), Item(4, 100, 0))] };
+        model.Show(report, reorder: true);
+        Assert.Empty(model.Others);
+        model.IsShowingOthers = true;
+        Assert.Equal(1, refreshes);
+        model.Show(report, reorder: false);
+        Assert.Equal([("c", "400 MB", 1d), ("b", "100 MB", 0.25)], model.Others.Select(a => (a.Name, a.Amount, a.Bar)));
+        Assert.Equal(("500 MB", "200 MB unused"), (model.OthersAmount, model.Headline));
+        model.Apps[0].IsOpen = true;
+        model.Others[0].IsOpen = true;
+        Assert.False(model.Apps[0].IsOpen);
+        Assert.Single(model.Others[0].Unused);
+
+        model.Closed();
+        Assert.False(model.IsShowingOthers);
+        Assert.Empty(model.Others);
+        Assert.Equal(1, refreshes);
     }
 
     [Fact]
@@ -210,7 +270,7 @@ public class PanelModelTests
         model.Show(Report(5, App("a", Item(1, 200, 2.5))), reorder: true);
         model.LanguageIndex = (int)LanguageChoice.Korean;
         Assert.Equal("미사용 200 MB", model.Headline);
-        Assert.StartsWith("2시간 30분 동안 미사용", model.Apps[0].Unused[0].Detail);
+        Assert.StartsWith("2시간 30분 동안 미사용", ((ItemRow)model.Apps[0].Unused[0]).Detail);
         Assert.Contains("CPU: 알 수 없음", model.Apps[0].Unused[0].Tip);
         Assert.Equal(LanguageChoice.Korean, _saved.Language);
     }
@@ -254,7 +314,7 @@ public class PanelModelTests
     {
         var model = Model();
         model.Show(Report(5, App("a", Item(1, 200, 2) with { Kind = ItemKind.Session, Names = [], Folder = folder })), reorder: true);
-        var row = model.Apps[0].Unused[0];
+        var row = (ItemRow)model.Apps[0].Unused[0];
         Assert.Equal(("Unnamed session", expected), (row.Name, row.Detail));
         Assert.EndsWith("Folder: " + (folder ?? "Unknown"), row.Tip);
     }
@@ -265,7 +325,7 @@ public class PanelModelTests
         var model = Model();
         var item = Item(1, 200, 2) with { Kind = ItemKind.Workbook, Names = ["a.xlsx", "b.xlsx", "c.xlsx"] };
         model.Show(Report(5, App("a", item)), reorder: true);
-        var row = model.Apps[0].Unused[0];
+        var row = (ItemRow)model.Apps[0].Unused[0];
         Assert.Equal(("a.xlsx", "+2", "Unused for 2h 00m"), (row.Name, row.Suffix, row.Detail));
         Assert.StartsWith(string.Join(Environment.NewLine, "a.xlsx", "b.xlsx", "c.xlsx", "Committed"), row.Tip);
 

@@ -182,6 +182,34 @@ public class UsageMonitorTests
     }
 
     [Fact]
+    public void A_session_started_by_another_application_is_one_item_with_what_it_runs()
+    {
+        _adapter.Items[Key(2)] = new ItemDetails(ItemKind.Session, ["Session"], @"C:\work", ReportedState.Idle, _clock.Now - TimeSpan.FromHours(3));
+        After(TimeSpan.Zero, Process(1, 0, "a.exe", 500), Process(2, 1, "claude.exe", 100), Process(3, 2, "bash.exe", 10),
+            Process(4, 3, "python.exe", 70), Process(5, 1, "helper.exe", 7));
+        var usage = Usage();
+        Assert.Equal((ItemKind.Process, 500L), (usage.Items.Single().Kind, usage.Items.Single().CommittedBytes));
+        Assert.Equal([("Session", 180L), ("helper.exe", 7L)], usage.Started.Select(i => (i.Names[0], i.CommittedBytes)));
+        Assert.Equal(687, usage.CommittedBytes);
+        // Still a started program, however long it has been idle.
+        Assert.Equal(TimeSpan.FromHours(3), usage.Started[0].UnusedFor);
+        Assert.Equal(0, usage.UnusedBytes);
+    }
+
+    [Fact]
+    public void Every_process_is_either_under_a_chosen_application_or_one_of_the_others()
+    {
+        ProcessSample[] samples = [Process(1, 0, "a.exe", 100), Process(2, 1, "helper.exe", 40), Process(3, 0, "helper.exe", 30),
+            Process(4, 3, "b.exe", 20), Process(5, 4, "b.exe", 5)];
+        After(TimeSpan.Zero, samples);
+        Assert.Null(_monitor.Report([App]).Others);
+        var report = _monitor.Report([App], includeOthers: true);
+        Assert.Equal(140, report.Apps.Single().CommittedBytes);
+        Assert.Equal([("b", 25L), ("helper", 30L)], report.Others!.OrderBy(a => a.Name).Select(a => (a.Name, a.CommittedBytes)));
+        Assert.Equal(samples.Sum(s => s.CommittedBytes), report.Apps.Concat(report.Others!).Sum(a => a.CommittedBytes));
+    }
+
+    [Fact]
     public void A_busy_item_is_in_use_even_without_cpu()
     {
         _adapter.Items[Key(1)] = new ItemDetails(ItemKind.Session, ["Session"], null, ReportedState.Busy, null);

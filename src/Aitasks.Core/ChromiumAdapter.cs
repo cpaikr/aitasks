@@ -4,18 +4,24 @@ using Microsoft.Win32.SafeHandles;
 namespace Aitasks.Core;
 
 /// <summary>Chrome and T3 run several different jobs under the same executable name.</summary>
-public sealed partial class ChromiumAdapter(Func<ProcessKey, string[]?> readArguments) : IAppAdapter
+/// <param name="readTasks">What Chrome's Task Manager last showed, or null if it has not been open.</param>
+public sealed partial class ChromiumAdapter(Func<ProcessKey, string[]?> readArguments, Func<ChromeTasks?>? readTasks = null) : IAppAdapter
 {
-    private Dictionary<ProcessKey, ProcessRole?> _roles = [];
+    private sealed record Named(IReadOnlyList<string> Names, DateTimeOffset ReadAt);
 
-    public static ChromiumAdapter ForThisComputer() => new(ReadArguments);
+    private Dictionary<ProcessKey, ProcessRole?> _roles = [];
+    private readonly Dictionary<ProcessKey, Named> _names = [];
+    private ChromeTasks? _tasks;
+
+    public static ChromiumAdapter ForThisComputer(Func<ChromeTasks?>? readTasks = null) => new(ReadArguments, readTasks);
 
     private static bool IsT3(string imageName) =>
         imageName.Equals("T3 Code (Beta).exe", StringComparison.OrdinalIgnoreCase)
         || imageName.Equals("T3 Code.exe", StringComparison.OrdinalIgnoreCase);
 
-    public bool AppliesTo(string imageName) =>
-        imageName.Equals("chrome.exe", StringComparison.OrdinalIgnoreCase) || IsT3(imageName);
+    private static bool IsChrome(string imageName) => imageName.Equals("chrome.exe", StringComparison.OrdinalIgnoreCase);
+
+    public bool AppliesTo(string imageName) => IsChrome(imageName) || IsT3(imageName);
 
     public AdapterReading Read(IReadOnlyList<ProcessSample> running)
     {
@@ -32,18 +38,41 @@ public sealed partial class ChromiumAdapter(Func<ProcessKey, string[]?> readArgu
 
         // T3 also has untyped background processes. Identify the main process by its children.
         foreach (var child in processes.Values)
-            if (roles.GetValueOrDefault(child.Key) is ProcessRole.Renderer or ProcessRole.Gpu
+            if (roles.GetValueOrDefault(child.Key) is ProcessRole.Renderer or ProcessRole.Window or ProcessRole.Gpu
                 && processes.TryGetValue(child.ParentId, out var parent)
                 && parent.Key.StartFileTime <= child.Key.StartFileTime
                 && parent.ImageName.Equals(child.ImageName, StringComparison.OrdinalIgnoreCase)
                 && roles.GetValueOrDefault(parent.Key) is null)
                 roles[parent.Key] = ProcessRole.Main;
 
+        ReadNames(processes);
         var items = new Dictionary<ProcessKey, ItemDetails>();
         foreach (var (key, role) in roles)
-            if (role.HasValue)
-                items[key] = new ItemDetails(ItemKind.Process, [], null, ReportedState.Unknown, null, Role: role);
+        {
+            var named = _names.GetValueOrDefault(key);
+            if (role.HasValue || named is not null)
+                items[key] = new ItemDetails(ItemKind.Process, named?.Names ?? [], null, ReportedState.Unknown, null,
+                    Role: role, NamesReadAt: named?.ReadAt);
+        }
         return new AdapterReading(items, true);
+    }
+
+    /// <summary>
+    /// Names stay after Chrome's Task Manager closes, with the time they were read, because a tab
+    /// can since have moved to another page.
+    /// </summary>
+    private void ReadNames(Dictionary<int, ProcessSample> processes)
+    {
+        foreach (var ended in _names.Keys.Where(k => processes.GetValueOrDefault(k.Id)?.Key != k).ToList()) _names.Remove(ended);
+        // Each reading is applied once, so that an old one cannot name a process with a reused ID.
+        if (readTasks?.Invoke() is not { } tasks || ReferenceEquals(tasks, _tasks)) return;
+        _tasks = tasks;
+        var chrome = processes.Values.Where(p => IsChrome(p.ImageName)).Select(p => p.Key.Id).ToHashSet();
+        foreach (var (id, names) in tasks.NamesFor(chrome))
+        {
+            if (names.Count > 0) _names[processes[id].Key] = new Named(names, tasks.ReadAt);
+            else _names.Remove(processes[id].Key);
+        }
     }
 
     private static ProcessRole? Identify(string imageName, string[] args)
@@ -52,7 +81,7 @@ public sealed partial class ChromiumAdapter(Func<ProcessKey, string[]?> readArgu
         return switches.FirstOrDefault(a => a.StartsWith("--type=", StringComparison.Ordinal)) switch
         {
             "--type=renderer" when switches.Contains("--extension-process") => ProcessRole.Extension,
-            "--type=renderer" => ProcessRole.Renderer,
+            "--type=renderer" => IsT3(imageName) ? ProcessRole.Window : ProcessRole.Renderer,
             "--type=gpu-process" => ProcessRole.Gpu,
             "--type=crashpad-handler" => ProcessRole.CrashHandler,
             "--type=utility" when switches.Contains("--utility-sub-type=network.mojom.NetworkService") => ProcessRole.Network,

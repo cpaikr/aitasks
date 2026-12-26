@@ -12,7 +12,7 @@ public partial class App : Application
     private static readonly TimeSpan OpenInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan ClosedInterval = TimeSpan.FromSeconds(15);
 
-    private readonly UsageMonitor _monitor = UsageMonitor.ForThisComputer(Log.Write);
+    private readonly UsageMonitor _monitor = UsageMonitor.ForThisComputer(Log.Write, new ChromeTaskReader(Log.Write).Latest);
     private readonly CancellationTokenSource _stop = new();
     private EventWaitHandle? _showRequest;
     private Forms.NotifyIcon? _tray;
@@ -236,6 +236,6 @@ public partial class App : Application
     private void Refresh(bool reorder)
     {
         if (_failing) _model.ShowUnavailable();
-        else _model.Show(_monitor.Report(_model.Selection), reorder);
+        else _model.Show(_monitor.Report(_model.Selection, _model.IsShowingOthers), reorder);
     }
 }

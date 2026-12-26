@@ -5,8 +5,9 @@ view it in a small tray panel, and AI agents read the same data through a comman
 
 **Status:** early. The tray panel and the command for agents work: choose
 applications and see their live memory, CPU and unused time. Claude sessions and
-Excel workbooks appear by name. Process rows show IDs and, for Chrome and
-T3 Code, roles such as renderer, GPU or server when available.
+Excel workbooks appear by name, including Claude sessions that T3 Code started.
+Chrome and T3 Code processes show what they do, such as web page, extension or
+server, and processes that look the same share one line.
 
 The figure beside each application counts only memory unused for at least an
 hour. Expand the app to see unused items first, then recent items and programs
@@ -29,6 +30,15 @@ first hour. Claude sessions report their own idle time, which is used at once.
 Choices are saved in `%LOCALAPPDATA%\aitasks\settings.json`, and errors in
 `errors.log` beside it.
 
+Click **RAM** at the bottom to list the running applications you have not chosen,
+with all the memory each one holds. They do not count towards the unused total.
+
+To see which Chrome tab each web page process holds, press Shift+Esc in Chrome.
+aitasks reads the names from Chrome's Task Manager while it is open, even
+minimized, and keeps them until the process ends. A tab may have moved to another
+page since, so each name shows when it was read. This works with Chrome in English
+or Korean. Incognito tabs are never named.
+
 **Hidden** beside an Excel workbook means the instance has no visible window.
 Open the row or point at it to see any matching xllock Explorer session, its
 mode and the last known step. A closed workbook can leave Excel running with
@@ -48,7 +58,7 @@ dotnet publish src/Aitasks.Command -c Release -o "$HOME\Tools\aitasks"
 
 Then copy [skills/aitasks](skills/aitasks/SKILL.md), which explains the figures,
 into your agent's skills folder, such as `~/.claude/skills`. The output contains
-session names, folders and workbook names, and the agent sends what it reads to
+session names, folders, workbook names and any Chrome tab names, and the agent sends what it reads to
 its AI provider.
 
 ## Why

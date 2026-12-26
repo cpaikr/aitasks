@@ -24,6 +24,13 @@ public abstract class Strings
     public abstract string RecentTip(bool includesStarted);
     public abstract string RoleName(ProcessRole role);
     public abstract string StartedPrograms { get; }
+    public abstract string WebPages { get; }
+    public abstract string WindowsAndPages { get; }
+    public abstract string Extensions { get; }
+    public abstract string TabNamesHint { get; }
+    public abstract string NameReadAt(DateTimeOffset time);
+    public abstract string NotTracked { get; }
+    public abstract string NotTrackedTip { get; }
     public abstract string Committed { get; }
     public abstract string InRam { get; }
     public string Cpu => "CPU";
@@ -96,7 +103,8 @@ public abstract class Strings
             ProcessRole.Main => "Main process",
             ProcessRole.Server => "Server",
             ProcessRole.ServerHelper => "Server helper",
-            ProcessRole.Renderer => "Renderer",
+            ProcessRole.Renderer => "Web page",
+            ProcessRole.Window => "Window or page",
             ProcessRole.Extension => "Extension",
             ProcessRole.Gpu => "GPU",
             ProcessRole.Network => "Network",
@@ -107,6 +115,13 @@ public abstract class Strings
             _ => Unknown,
         };
         public override string StartedPrograms => "Started programs";
+        public override string WebPages => "Web pages";
+        public override string WindowsAndPages => "Windows and pages";
+        public override string Extensions => "Extensions";
+        public override string TabNamesHint => "To see tab names here, press Shift+Esc in Chrome. Its Task Manager can stay minimized. Incognito tabs are never named.";
+        public override string NameReadAt(DateTimeOffset time) => $"Name read at {time.LocalDateTime:HH:mm}";
+        public override string NotTracked => "Not tracked";
+        public override string NotTrackedTip => "Running applications you have not chosen, with all the memory they hold. Windows services are not listed.";
         public override string Committed => "Committed";
         public override string InRam => "In RAM";
         public override string ProcessId => "Process ID";
@@ -175,7 +190,8 @@ public abstract class Strings
             ProcessRole.Main => "메인 프로세스",
             ProcessRole.Server => "서버",
             ProcessRole.ServerHelper => "서버 보조 프로세스",
-            ProcessRole.Renderer => "렌더러",
+            ProcessRole.Renderer => "웹페이지",
+            ProcessRole.Window => "창 또는 페이지",
             ProcessRole.Extension => "확장 프로그램",
             ProcessRole.Gpu => "GPU",
             ProcessRole.Network => "네트워크",
@@ -186,6 +202,13 @@ public abstract class Strings
             _ => Unknown,
         };
         public override string StartedPrograms => "실행한 프로그램";
+        public override string WebPages => "웹페이지";
+        public override string WindowsAndPages => "창과 페이지";
+        public override string Extensions => "확장 프로그램";
+        public override string TabNamesHint => "Chrome에서 Shift+Esc를 누르면 여기에 탭 이름이 나옵니다. Chrome 작업 관리자는 최소화해 두어도 됩니다. 시크릿 탭 이름은 읽지 않습니다.";
+        public override string NameReadAt(DateTimeOffset time) => $"{time.LocalDateTime:HH:mm}에 읽은 이름";
+        public override string NotTracked => "추적하지 않는 앱";
+        public override string NotTrackedTip => "실행 중이지만 선택하지 않은 앱과 각 앱의 전체 메모리입니다. Windows 서비스는 나오지 않습니다.";
         public override string Committed => "커밋됨";
         public override string InRam => "RAM";
         public override string ProcessId => "프로세스 ID";

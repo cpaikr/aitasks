@@ -52,7 +52,7 @@ public partial class PanelWindow : Window
     {
         if (!IsVisible || IsActive) return;
         Hide();
-        _model.FinishChoosing();
+        _model.Closed();
     }
 
     protected override void OnActivated(EventArgs e)
@@ -96,7 +96,7 @@ public partial class PanelWindow : Window
         if (!IsVisible) return;
         _closedAt = Environment.TickCount64;
         Hide();
-        _model.FinishChoosing();
+        _model.Closed();
     }
 
     private void Place()

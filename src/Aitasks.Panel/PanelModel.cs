@@ -14,7 +14,8 @@ public sealed class PanelModel : Observable
     private IReadOnlyList<ChoiceRow> _allChoices = [];
     private string? _headlineTip, _computerRamTip;
     private string _headline = "", _summary = "", _computerRam = "", _search = "", _selected = "";
-    private bool _isChoosing, _canGoBack, _hasNoMatches, _hasFigures, _noneRunning;
+    private bool _isChoosing, _canGoBack, _hasNoMatches, _hasFigures, _noneRunning, _isShowingOthers;
+    private string _othersAmount = "";
 
     public PanelModel(Settings settings, Action<Settings> save, Func<IReadOnlyList<RunningApp>> runningApps)
     {
@@ -41,6 +42,20 @@ public sealed class PanelModel : Observable
     public bool NoneRunning { get => _noneRunning; private set => Set(ref _noneRunning, value); }
     /// <summary>The chosen applications that are running.</summary>
     public ObservableCollection<AppRow> Apps { get; } = [];
+
+    /// <summary>Whether the applications that were not chosen are listed too, until the panel closes.</summary>
+    public bool IsShowingOthers
+    {
+        get => _isShowingOthers;
+        set
+        {
+            if (!Set(ref _isShowingOthers, value)) return;
+            if (value) SelectionChanged?.Invoke();
+            else Others.Clear();
+        }
+    }
+    public ObservableCollection<AppRow> Others { get; } = [];
+    public string OthersAmount { get => _othersAmount; private set => Set(ref _othersAmount, value); }
 
     public bool IsChoosing { get => _isChoosing; private set => Set(ref _isChoosing, value); }
     public bool CanGoBack { get => _canGoBack; private set => Set(ref _canGoBack, value); }
@@ -83,7 +98,13 @@ public sealed class PanelModel : Observable
         NoneRunning = running.Count == 0;
         var mostUnused = running.Select(a => a.UnusedBytes).DefaultIfEmpty().Max();
         Sync(Apps, [.. running.OrderByDescending(a => a.UnusedBytes).ThenByDescending(a => a.CommittedBytes)],
-            r => r.Id, a => a.Id, a => new AppRow(a.Id, CloseOtherApps), (r, a) => r.Update(a, mostUnused, Text, reorder), reorder);
+            r => r.Id, a => a.Id, a => new AppRow(a.Id, isTracked: true, CloseOtherApps), (r, a) => r.Update(a, mostUnused, Text, reorder), reorder);
+
+        var others = IsShowingOthers && report.Others is { } found ? found.OrderByDescending(a => a.CommittedBytes).ToList() : [];
+        var largest = others.Select(a => a.CommittedBytes).FirstOrDefault();
+        OthersAmount = Strings.Bytes(others.Sum(a => a.CommittedBytes));
+        Sync(Others, others, r => r.Id, a => a.Id, a => new AppRow(a.Id, isTracked: false, CloseOtherApps),
+            (r, a) => r.Update(a, largest, Text, reorder), reorder);
     }
 
     /// <summary>Old figures would mislead, so they are removed.</summary>
@@ -94,6 +115,7 @@ public sealed class PanelModel : Observable
         IsChoosing = false;
         NoneRunning = false;
         Apps.Clear();
+        IsShowingOthers = false;
         Headline = Text.FiguresUnavailable;
         HeadlineTip = null;
         Summary = "";
@@ -125,6 +147,13 @@ public sealed class PanelModel : Observable
         Filter();
         ShowSelected();
         IsChoosing = true;
+    }
+
+    /// <summary>The panel has closed. It opens again with only the chosen applications.</summary>
+    public void Closed()
+    {
+        IsShowingOthers = false;
+        FinishChoosing();
     }
 
     public void FinishChoosing()
@@ -162,7 +191,7 @@ public sealed class PanelModel : Observable
 
     private void CloseOtherApps(AppRow opened)
     {
-        foreach (var app in Apps)
+        foreach (var app in Apps.Concat(Others))
             if (app != opened) app.IsOpen = false;
     }
 }
