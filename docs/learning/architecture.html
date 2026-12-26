@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en" id="top">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Follow a synthetic Windows process tree through the aitasks collector, activity thresholds, tray panel and JSON command.">
+<meta name="aitasks-architecture-lesson" content="187b0e6deb721e9c5b0fe277ccf96a20cdec98c2">
+<title>aitasks | How can an idle session be busy?</title>
+<style>
+:root{--ink:#132d3a;--muted:#4d606c;--paper:#fbfcf9;--edge:#cdd8d9;--pale:#f1efef;--accent:#9b431d;--night:#102f43;--green:#03635e;--rule:#80969a;--round:8px;font-family:system-ui,sans-serif;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums;scroll-padding-top:1.5rem}
+*{box-sizing:border-box}
+html,body,h1,h2,h3,p,ul,ol,dl,dd,figure,blockquote{margin:0}
+body{font-size:1.08rem;line-height:1.68;text-rendering:optimizeLegibility}
+body,code,kbd,samp,pre,input,button,output,svg,text,table,select,option,textarea{font-family:inherit}
+button,input,output,select{font-size:inherit;line-height:inherit;color:inherit;font-variant-numeric:inherit}
+button,select,input[type=range]{cursor:pointer}
+button,select{background:#fffefa;border:1px solid var(--rule);border-radius:5px;padding:.43rem .85rem;font-weight:620;min-height:44px}
+button:enabled:hover,select:hover{border-color:var(--accent);background:#fff2e2}
+button:disabled{color:#727a78;cursor:default;background:#f2f4f1;border-color:var(--edge)}
+a{color:var(--green);text-underline-offset:.21em;text-decoration-thickness:1px}
+a:hover{color:var(--accent)}
+:focus-visible{outline:3px solid #be4708;outline-offset:4px}
+summary{cursor:pointer;padding:.8rem 0;font-weight:650;line-height:1.4}
+summary:hover{color:var(--accent)}
+summary::marker{color:var(--accent)}
+strong,b{font-weight:690}
+code,kbd,samp{font-size:.95em;font-weight:620;letter-spacing:-.01em;overflow-wrap:anywhere}
+code{color:#194e4f}
+kbd{white-space:nowrap;border:1px solid var(--edge);border-bottom-width:2px;border-radius:.27em;line-height:1.5;background:#fff;padding:.04em .38em;font-size:.87em}
+svg{display:block;width:100%;max-width:100%;height:auto}
+svg text{font-weight:650;letter-spacing:.01em}
+[hidden],.js-only{display:none!important}
+.enhanced .js-only{display:flex!important}
+.skip{position:absolute;top:-6rem;left:1rem;background:white;padding:.75rem;z-index:50}
+.skip:focus{top:1rem}
+.wrap{width:min(1150px,91vw);margin-inline:auto}
+.mast,.brand,.scope,.reading-foot{display:flex;align-items:center;gap:.9rem}
+.mast{border-bottom:1px solid var(--ink);justify-content:space-between;min-height:4.7rem;gap:1rem}
+.brand{gap:.65rem;letter-spacing:-.055em;font-size:1.6rem;font-weight:735;line-height:1}
+.brand svg{width:2rem}
+.label,.eyebrow,.fig-number,.rail h2,.chapter-no,.stamp{font-size:.74rem;line-height:1.45;font-weight:740;letter-spacing:.105em;text-transform:uppercase}
+.mast .label{font-size:.71rem;color:var(--muted)}
+.intro{display:grid;grid-template-columns:minmax(0,1.19fr) minmax(0,1fr);gap:clamp(2rem,5vw,5.8rem);align-items:center;padding:clamp(2.15rem,5vw,4rem) 0 2.65rem}
+.eyebrow,.chapter-no,.fig-number{color:var(--accent)}
+h1,h2,h3{line-height:1.12;font-weight:700;letter-spacing:-.038em;text-wrap:balance}
+h1{font-size:clamp(2.75rem,4.5vw,3.7rem);letter-spacing:-.052em;line-height:1.05;margin:.8rem 0 1.25rem}
+.lede{font-size:clamp(1.12rem,1.5vw,1.28rem);line-height:1.54;max-width:45ch;color:#384449}
+.snapshot{font-size:.88rem;line-height:1.65;display:grid;gap:.45rem;margin-top:1.5rem;color:var(--muted)}
+.snapshot a{font-size:.91rem;font-weight:590;overflow-wrap:anywhere}
+.scope{gap:.9rem;flex-wrap:wrap}
+.scope time{color:var(--ink);font-weight:680}
+.cover{background:var(--night);color:white;border-radius:var(--round);overflow:hidden}
+.cover svg{aspect-ratio:460/312}
+.cover figcaption{padding:.9rem 1.4rem 1.1rem;color:#ecf0ee;border-top:1px solid #486374;font-size:.93rem}
+.layout{display:grid;grid-template-columns:minmax(165px,1fr) minmax(0,810px);gap:clamp(2.25rem,6vw,5rem);max-width:1080px;margin:0 auto;border-top:1px solid var(--ink)}
+.rail{padding-top:2.85rem;align-self:start;position:sticky;top:0;max-height:100vh;overflow:auto;padding-bottom:1rem}
+.rail h2{margin:0 0 .86rem;color:var(--muted)}
+.rail ol{padding:0;list-style:none;counter-reset:chapter}
+.rail li{counter-increment:chapter}
+.rail a{color:var(--muted);text-decoration:none;display:grid;grid-template-columns:1.95rem auto;align-items:baseline;line-height:1.4;font-size:.94rem;font-weight:560;padding:.62rem .3rem .62rem .22rem;border-bottom:1px solid var(--edge)}
+.rail a::before{content:counter(chapter,decimal-leading-zero);font-size:.75rem;color:#5c6c68}
+.rail a[aria-current],.rail a[aria-current]::before,.rail a:hover{color:var(--accent)}
+.rail a[aria-current]{font-weight:740;border-color:var(--accent)}
+.rail a:focus-visible{outline-offset:-2px}
+.rail .return{display:inline-block;border:none;padding-top:1.35rem;font-size:.84rem;text-decoration:underline}
+.rail .return::before{content:""}
+article,section,.intro>*,.duo>*,.map>*,.pair>*{min-width:0}
+section{padding:3.5rem 0 4rem;scroll-margin-top:1rem}
+section:first-child{padding-top:2.75rem}
+section+section{border-top:1px solid var(--rule)}
+article p,article ul:not(.refs),article ol:not(.refs),article h2,article h3{max-width:69ch}
+article p,article li{overflow-wrap:anywhere;text-wrap:pretty}
+article p+p,article li+li,article details+p,article details+h3{margin-top:1rem}
+article h2{font-size:clamp(1.98rem,3.1vw,2.63rem);letter-spacing:-.044em;margin:.5rem 0 1.25rem}
+article h3{font-size:1.38rem;line-height:1.25;letter-spacing:-.022em;margin:2.25rem 0 .7rem}
+article ul,article ol{padding:0 0 0 1.3rem;margin:.9rem 0}
+article li::marker{color:var(--accent);font-weight:700}
+article .lead{font-size:1.17rem;line-height:1.62}
+article figure{margin:1.65rem 0 1.8rem}
+article figure h3{margin:.45rem 0 .9rem;font-size:1.24rem}
+figcaption,.fine{font-size:.91rem;line-height:1.56;color:var(--muted);text-wrap:pretty}
+article figcaption{margin-top:.75rem;max-width:86ch}
+.paper,.slate,.under,.sheet{padding:clamp(1rem,3vw,1.6rem);border-radius:var(--round);overflow-wrap:anywhere}
+.paper{background:#eef4f2;border:1px solid #ccd9d5}
+.sheet{border:1px solid #c7cfcb;background:#fff}
+.slate{background:var(--night);color:#f9faf7}
+.slate .fig-number{color:#ffcf96}
+.slate code{color:#bce8df}
+figcaption strong{font-weight:660;color:var(--ink)}
+.under{background:#f7eee2;border:1px solid #eed7c4;border-left:4px solid #bf561a}
+.note,.question{font-size:1rem;line-height:1.56;margin:1.5rem 0}
+.question{background:#faf0df;border-top:2px solid var(--accent);padding:.95rem 1.25rem .3rem}
+.question summary{font-weight:610;color:var(--accent);padding:.7rem 0}
+.question p:last-child{padding-bottom:.85rem}
+.sources{font-size:.91rem;line-height:1.6;color:var(--muted);margin-top:1.7rem;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);padding:0 .3rem}
+.sources summary{color:var(--green)}
+.sources .refs{margin:.2rem 0 1rem;list-style:none;padding:0 0 0 1rem}
+.refs li+li{margin-top:.58rem}
+.refs a{font-weight:640}
+pre{font-family:inherit;font-size:.97rem;line-height:1.6;font-weight:520;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.slate .fine{color:#dbedef}
+.cmd{margin:1.35rem 0 1.2rem;padding:1rem 1.25rem;background:var(--night);color:#fff;border-radius:6px}
+.cmd b{color:#f3cb94}
+.map{display:grid;grid-template-columns:minmax(0,1fr) minmax(7.6rem,.5fr) minmax(0,1fr);gap:.68rem .8rem;align-items:stretch;margin:1.2rem 0 .65rem}
+.node{border:1px solid var(--edge);padding:.95rem 1rem;background:var(--paper);border-radius:5px;color:var(--ink);font-size:.96rem;line-height:1.46}
+.node h3{font-size:1.12rem;margin:.2rem 0 .42rem}
+.node p+p{border-top:1px solid var(--edge);padding-top:.55rem;margin-top:.65rem}
+.node.outside{background:transparent;color:white;border-color:#849eab}
+.node.outside code{color:#c0ece8}
+.node .label{color:var(--green);letter-spacing:.06em}
+.node.outside .label{color:#ffcf96}
+.node code{color:#194e4f}
+.transfer{display:flex;flex-direction:column;gap:.6rem;align-items:center;align-self:center;text-align:center;font-size:.86rem;font-weight:620;line-height:1.35;color:#f3cb94}
+.transfer span{width:100%}
+.transfer span::after,.transfer span+span::before{display:block;content:"⟶";font-weight:500;font-size:1.65rem;line-height:1.05}
+.transfer span+span::after{display:none}
+.transfer span+span::before{content:"⟵"}
+.leftport,.rightport{font-size:.91rem;align-self:end;line-height:1.43;text-align:center;color:#dbedef}
+.leftport{grid-column:1}.rightport{grid-column:3}
+.leftport b,.rightport b{color:#f3cb94;font-size:1.1em}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:1rem 1.5rem}
+.duo>div+div{border-left:1px solid var(--edge);padding-left:1.4rem}
+.duo p,.node p{font-size:.96rem;line-height:1.55}
+.sum{font-size:clamp(1.35rem,3vw,2rem);font-weight:660;line-height:1.35;letter-spacing:-.035em;margin:.5rem 0}
+.sum em{color:var(--accent);font-style:normal}
+.readout{padding:.85rem 1rem;border-left:3px solid var(--green);background:#fff;margin:.9rem 0 0;line-height:1.5;font-size:.98rem}
+.controls{display:flex;align-items:center;gap:.55rem 1rem;flex-wrap:wrap;font-size:.94rem;font-weight:600;margin:1rem 0 1.25rem}
+.controls label{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap}
+.controls label select{padding-inline:.55rem}
+input[type=checkbox]{width:1.12rem;height:1.12rem;accent-color:var(--green);cursor:pointer;margin:0}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem;font-size:.98rem;padding:.65rem 0;border-bottom:1px solid var(--edge);line-height:1.4}
+.row b{color:var(--green);text-align:right}
+details pre{margin:.5rem 0 1rem}
+.split-flow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-top:1.1rem}
+.split-flow div{border-top:2px solid var(--green);padding-top:.7rem;font-size:.95rem;line-height:1.5}
+.split-flow div b{display:block;margin-bottom:.4rem;font-size:1.05rem}
+.reading-foot{padding:1.65rem 0 2.1rem;justify-content:space-between;gap:1rem;border-top:1px solid var(--ink);font-size:.93rem;color:var(--muted)}
+.reading-foot a{white-space:nowrap}
+@media(max-width:1020px){.layout{display:block;max-width:800px}.rail{position:static;padding:1.5rem 0;border-bottom:1px solid var(--rule);max-height:none}.rail ol{display:grid;grid-template-columns:repeat(4,1fr);gap:.2rem 1rem}.rail .return{display:none}.rail a{border:0}.rail h2{margin-bottom:.3rem}.intro{gap:1.65rem}.intro h1{font-size:clamp(2.3rem,4.9vw,3rem)}.snapshot a{font-size:.82rem}}
+.stack{display:grid;gap:0;margin:1rem 0 .4rem}
+.path{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.2rem .8rem;background:#fff;border:1px solid #b2c8c6;padding:.82rem 1.05rem;border-radius:5px;font-size:1rem;line-height:1.42}
+.path span{grid-column:1/-1;font-size:.91rem;color:var(--muted)}
+.path b{color:var(--green);text-align:right}
+.path.via{margin:1.05rem 0 0 2rem}
+.path.worker{margin-left:4rem;background:#fffaf0;border-color:#daa984}
+.path.via::before{content:"";position:absolute;top:-1.05rem;left:-1.05rem;height:calc(50% + 1.05rem);width:1.05rem;border:solid #638b91;border-width:0 0 2px 2px;border-bottom-left-radius:6px}
+.path.via::after{content:"";position:absolute;top:calc(50% - .26rem);left:-.49rem;height:.47rem;width:.47rem;border:solid #638b91;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.partition{display:grid;grid-template-columns:4fr 1fr;gap:4px;margin:1rem 0 .8rem}
+.partition b{font-size:.92rem;display:block;background:var(--green);color:white;line-height:1.2;text-align:center;padding:.65rem 0}
+.partition b+b{background:repeating-linear-gradient(135deg,#80401e 0 6px,#974e24 6px 12px)}
+.partition b span{display:block;font-size:.8rem;margin-top:.2rem}
+.controls{align-items:stretch;gap:.9rem 1.1rem}
+.controls label{flex:1 1 10rem;line-height:1.35;font-size:.9rem;gap:.35rem;display:grid;grid-template-rows:auto auto;align-content:space-between}
+.controls select{width:100%;font-weight:560;font-size:.98rem}
+.controls label.tick{display:flex;padding:.55rem .1rem;align-items:center;flex-wrap:nowrap;gap:.6rem}
+.controls .tick input{min-width:1.15rem}
+.meter{margin:1rem 0 1.3rem}
+.scale{display:grid;grid-template-columns:1fr 1fr;gap:1rem;position:relative;border-bottom:2px solid var(--green);padding-bottom:.4rem;margin-bottom:.5rem;line-height:1.4;font-size:.95rem}
+.scale::before,.scale::after{content:"";position:absolute;bottom:-.35rem;height:.65rem;width:.65rem;background:var(--green);border-radius:50%}
+.scale::after{right:0}
+.scale b{display:block;font-size:1rem}
+.scale div+div{text-align:right}
+.panel{border-radius:5px;background:var(--night);color:#edf5fb;padding:1.25rem 1.4rem;line-height:1.4}
+.panel .label{color:#f6c896}
+.panel .sum{font-size:clamp(1.45rem,3.2vw,2rem);margin:.3rem 0 .8rem}
+.panel .row{border-color:#658496;padding:.53rem 0;font-size:.93rem}
+.panel .row:last-child{border-bottom:0;padding-bottom:.1rem}
+.panel .row b{color:#b9e9df}
+.panel .row span{opacity:.95}
+.panel code{color:inherit}
+.note-list{font-size:.96rem}
+.keys{margin:.95rem 0 0;font-size:.95rem;line-height:1.48;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem 1.1rem}
+.keys div{border-top:1px solid #a6bfba;padding:.65rem 0 .3rem;overflow-wrap:anywhere}
+.keys dt{font-weight:660;color:var(--green)}
+.keys dd{margin:.25rem 0 0}
+@media(max-width:655px){.keys{grid-template-columns:1fr}.partition b{font-size:.86rem}.partition b span{font-size:.76rem}.controls label{grid-template-columns:1fr}.path.via{margin-left:1.3rem}.path.worker{margin-left:2.6rem}.path{padding:.7rem .76rem;font-size:.95rem}.path span{font-size:.86rem}.panel{padding:1rem}.panel .row{font-size:.89rem}.controls label.tick{padding:.25rem .15rem}.partition b span{overflow-wrap:normal}}
+@media(max-width:410px){.path{grid-template-columns:1fr}.path b{text-align:left}.panel .row{display:grid;grid-template-columns:1fr;gap:.1rem}.panel .row b{text-align:left}.partition b span{font-size:.7rem}.scale{font-size:.85rem}.scale b{font-size:.95rem}}
+.bridge{grid-column:1/-1;margin:.2rem 0;padding:.8rem .1rem;border-block:1px solid #4d7186;font-size:.96rem;line-height:1.4;text-align:center;color:#fff}
+.bridge b{color:#a8ebdd}
+@media(max-width:780px){.wrap{width:min(90vw,665px)}.intro{grid-template-columns:1fr;padding:2rem 0;gap:1.4rem}.intro h1{font-size:clamp(2.2rem,7.8vw,3.25rem)}.cover{width:min(100%,510px);justify-self:center}.rail ol{grid-template-columns:1fr 1fr}.mast{min-height:4rem}.snapshot{margin-top:1rem}.rail a{padding:.45rem 0}.layout section{padding:2.5rem 0 2.8rem}.map{grid-template-columns:minmax(0,1fr) minmax(5rem,.43fr) minmax(0,1fr)}}
+@media(max-width:655px){body{font-size:1.02rem}.mast .label{font-size:.64rem;letter-spacing:.09em;text-align:right}.brand{font-size:1.42rem}.brand svg{width:1.75rem}.intro{gap:1.25rem}.intro h1{letter-spacing:-.046em}.lede{font-size:1.1rem}.snapshot{font-size:.83rem}.paper,.slate,.sheet,.under{padding:1rem}.cover figcaption{font-size:.86rem;padding:.8rem 1rem 1rem}.rail a{font-size:.9rem;grid-template-columns:1.65rem auto}.rail ol{gap:.28rem .65rem}article h2{font-size:1.95rem}article .lead{font-size:1.11rem}.sources .refs{padding-left:.3rem}.reading-foot{align-items:start}.question{padding:1rem .95rem .3rem}.duo,.flow,.split-flow{grid-template-columns:1fr}.duo>div+div{border-left:0;border-top:1px solid var(--edge);padding:1rem 0 0}.map{display:flex;flex-direction:column;gap:.7rem}.transfer{flex-direction:row;gap:3rem}.transfer span::after{content:"↓"}.transfer span+span::before{content:"↑"}.leftport,.rightport{text-align:left;align-self:start}.flow .arr{text-align:center;line-height:1}.flow .arr::after{content:"↓"}.controls{gap:.55rem}.controls label{flex:1 1 100%}}
+@media(max-width:400px){.intro h1{font-size:2.08rem}.rail ol{column-gap:.55rem}.rail a{font-size:.82rem}.rail h2{font-size:.7rem}.scope{gap:.45rem}.paper,.slate,.sheet,.under{padding:.8rem}.brand{font-size:1.32rem}.mast .label{font-size:.62rem}pre,.cmd{font-size:.88rem}.controls label{padding:.55rem}.label,.eyebrow,.fig-number,.chapter-no{font-size:.7rem}.proof .header{font-size:.76rem}}
+@media print{body{font-size:10.5pt;background:white}.wrap{width:100%}.intro{grid-template-columns:1.25fr 1fr}.intro h1{font-size:26pt}.rail,.skip,.js-only,.enhanced .js-only,.return,.reading-foot a{display:none!important}.layout{display:block}.layout section{padding:1.4rem 0}.paper,.slate,.sheet,.cover,.question,.pair,.pair-head{print-color-adjust:exact;-webkit-print-color-adjust:exact}h1,h2,h3,.chapter-no,summary{break-after:avoid}figure,table,.question{break-inside:avoid}a{color:inherit}.sources{font-size:9pt}.sources li{break-inside:avoid}}
+</style>
+</head>
+<body>
+<a class="skip" href="#map">Skip to the lesson</a>
+<div class="wrap">
+<header>
+  <div class="mast">
+    <div class="brand"><svg aria-hidden="true" viewBox="0 0 32 32"><rect width="32" height="32" rx="5" fill="#102f43"/><path stroke="#91e4d4" stroke-width="4" d="M8 24V14M16 24V6"/><path stroke="#ffcf96" stroke-width="4" d="M24 24V10"/></svg>aitasks</div>
+    <span class="label">Architecture guide &nbsp; / &nbsp; C#</span>
+  </div>
+  <div class="intro">
+    <div>
+      <div class="eyebrow">Windows process monitoring</div>
+      <h1>How can an idle session be busy?</h1>
+      <p class="lede">A session has been idle for 90 minutes. Then a build it started uses a fraction of a second of CPU time. Why does the tray suddenly say “Nothing unused”?</p>
+      <div class="snapshot">
+        <div class="scope"><time datetime="2026-12-23">23 December 2026</time><span>Collector, tray panel and agent command</span></div>
+        <a href="https://github.com/cpaikr/aitasks/commit/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2" aria-label="Open the aitasks commit 187b0e6deb721e9c5b0fe277ccf96a20cdec98c2">187b0e6deb721e9c5b0fe277ccf96a20cdec98c2</a>
+        <span>This lesson covers the code at that commit. Later changes are outside its scope.</span>
+      </div>
+    </div>
+    <figure class="cover">
+      <svg role="img" viewBox="0 0 460 312" aria-labelledby="cover-title cover-desc">
+        <title id="cover-title">Two builds one millisecond apart</title>
+        <desc id="cover-desc">Both builds display one percent CPU. With 599 milliseconds of work, the session adds 240 MB to the unused total. At 600 milliseconds it adds zero.</desc>
+        <g font-size="16" fill="#bed4df">
+          <text x="29" y="37">Build CPU</text><text x="431" y="37" text-anchor="end">Session memory</text>
+          <path d="M29 53H431M29 178H431" stroke="#496676"/>
+        </g>
+        <g fill="#fff" font-size="23">
+          <text x="29" y="94">599 ms</text><text x="29" y="217">600 ms</text>
+          <text x="431" y="137" text-anchor="end" fill="#9eeedc">240 MB unused</text>
+          <text x="431" y="260" text-anchor="end" fill="#ffcf96">0 MB unused</text>
+        </g>
+        <g fill="#bed4df" font-size="17"><text x="29" y="137">1% shown</text><text x="29" y="260">1% shown</text></g>
+        <g stroke="#98e4d3" stroke-width="3" fill="none">
+          <rect x="178" y="74" width="253" height="23" rx="4" fill="#98e4d3"/>
+          <rect x="178" y="197" width="253" height="23" rx="4" stroke="#ffcf96" stroke-dasharray="5 5"/>
+        </g>
+
+      </svg>
+      <figcaption>Two versions of the same 15 seconds. The headline can change even when the displayed CPU percentage stays put.</figcaption>
+    </figure>
+  </div>
+</header>
+<main class="layout">
+<nav class="rail" aria-label="Chapters">
+  <h2>In this guide</h2>
+  <ol>
+    <li><a href="#map">One collector</a></li>
+    <li><a href="#owners">Process owners</a></li>
+    <li><a href="#activity">The idle test</a></li>
+    <li><a href="#outputs">Two views</a></li>
+  </ol>
+  <a class="return" href="#top">Back to the opening</a>
+</nav>
+<article>
+<section id="map">
+  <div class="chapter-no">01 &nbsp; / &nbsp; One collector</div>
+  <h2>Where does the clock keep running?</h2>
+  <p class="lead">Close the panel and the tray app keeps sampling. Tracking unused time takes a series of observations. The short-lived command asks the tray what it saw.</p>
+  <figure aria-labelledby="fig1">
+    <div class="slate">
+      <div class="fig-number" id="fig1">Figure 1 &nbsp; / &nbsp; One Windows login session</div>
+      <div class="map">
+        <div class="node outside">
+          <div class="label">Local inputs</div>
+          <h3>Windows</h3>
+          <p>Process counters and total system RAM</p>
+          <p>Optional details from Claude’s session JSON and Excel window titles</p>
+        </div>
+        <div class="transfer"><span>Samples and item details</span></div>
+        <div class="node">
+          <div class="label">Tray process</div>
+          <h3>Aitasks.Core</h3>
+          <p><code>UsageMonitor</code> holds the current tree and activity records.</p>
+          <p><code>Report(selection)</code> assigns processes to the chosen apps.</p>
+        </div>
+        <div class="bridge"><b>Core</b> → MonitorReport → <b>Panel</b></div>
+        <div class="node">
+          <div class="label">Tray process</div>
+          <h3>Aitasks.Panel</h3>
+          <p>WPF renders the report. A Windows Forms icon opens the panel. Choices go to <code>settings.json</code>.</p>
+          <p><code>AgentReport</code> serializes the same model on request.</p>
+        </div>
+        <div class="transfer"><span>Length and JSON</span><span>Pipe connection</span></div>
+        <div class="node outside">
+          <div class="label">Command process</div>
+          <h3>aitasks --json</h3>
+          <p>Connects to the tray through a local named pipe and writes UTF-8 to standard output.</p>
+        </div>
+      </div>
+    </div>
+    <figcaption>The two programs use C# on .NET 10. The tray owns collection. An agent can consume the command’s output without running its own sampler.</figcaption>
+  </figure>
+  <p>The monitor follows every process it can sample in the current login session. A newly chosen app can already have an activity record. The command receives reports for the selection only.</p>
+  <p>The collection loop waits <strong>2 seconds</strong> with a visible panel or <strong>15 seconds</strong> with it hidden. Hover can show the last report immediately. A command request triggers a fresh sample if the last one is over two seconds old or sampling failed.</p>
+  <p><code>UsageMonitor.Sample</code> serializes collectors with one lock. It reads Windows and the adapters before taking a second lock to update activity and swap in a new <code>State</code>. While an adapter is slow, a reader can still use the previous complete sample.</p>
+  <details class="sources"><summary>Source notes on the tray and sampling</summary>
+    <ul class="refs">
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/Directory.Build.props#L1-L9">Windows target</a>, <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Panel/Aitasks.Panel.csproj#L1-L24">WPF and Windows Forms</a> and <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Command/Aitasks.Command.csproj#L1-L10">the console project</a> establish the runtime and shared library.</li>
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Panel/App.xaml.cs#L12-L63">Startup</a> restores settings, creates the panel and starts both loops. <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Panel/App.xaml.cs#L122-L179">Hover, collection and agent requests</a> use different freshness rules.</li>
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/ProcessSnapshot.cs#L49-L94">The native query</a> extracts this Windows session’s processes. <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/SystemMemory.cs#L18-L27">SystemMemory.Read</a> measures physical RAM separately.</li>
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/UsageMonitor.cs#L3-L81">Two locks and one published state</a> explain why <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/tests/Aitasks.Tests/UsageMonitorTests.cs#L115-L129">a blocked adapter</a> leaves the previous figures readable.</li>
+    </ul>
+  </details>
+</section>
+<section id="owners">
+  <div class="chapter-no">02 &nbsp; / &nbsp; Process owners</div>
+  <h2>Which bytes belong to the session?</h2>
+  <p>Choose Claude in the panel. Imagine three processes, each with half its committed private memory resident in RAM. The panel labels 1,048,576 bytes as 1 MB. Committed memory can include pages outside RAM, so the headline can exceed what is currently resident.</p>
+  <figure aria-labelledby="fig2">
+    <div class="paper">
+      <div class="fig-number" id="fig2">Figure 2 &nbsp; / &nbsp; Invented process tree at 09:00</div>
+      <div class="stack">
+        <div class="path"><strong>410 &nbsp; claude.exe</strong><b>160 MB</b><span>Own · session “Orchid” · idle since 07:30</span></div>
+        <div class="path via"><strong>411 &nbsp; claude.exe</strong><b>80 MB</b><span>Own · parent 410 · same app</span></div>
+        <div class="path via worker"><strong>612 &nbsp; build.exe</strong><b>60 MB</b><span>Started · parent 411 · different program</span></div>
+      </div>
+      <div class="partition" aria-label="The two parts of 300 MB committed">
+        <b>240 MB <span>Orchid</span></b><b>60 MB <span>Build</span></b>
+      </div>
+      <p class="fine">Claude’s 300 MB committed includes the build. The session itself has 240 MB committed and 120 MB in RAM.</p>
+    </div>
+    <figcaption>The two indented arrows follow launches. To work out ownership, walk back up the tree from each process.</figcaption>
+  </figure>
+  <h3>Three lookups turn counters into a named item</h3>
+  <ol>
+    <li><strong>Identify one lifetime.</strong> Each <code>ProcessSample</code> carries the parent ID, image name, memory and cumulative CPU time. Its <code>ProcessKey</code> pairs the process ID with the start time. If Windows reuses 410, the new process gets fresh activity. A parent that started after its child is rejected.</li>
+    <li><strong>Find one selected owner.</strong> <code>ProcessTree.Assign</code> checks the process first and then its ancestors. Process 612 misses at <code>program:build.exe</code> and hits <code>program:claude.exe</code> at 411. It enters <code>AppUsage.Started</code> once. Selecting Build too gives it a match at 612, moving its 60 MB to Build’s own items.</li>
+    <li><strong>Find the nearest description.</strong> <code>ClaudeAdapter</code> matches the numeric JSON filename and verifies <code>procStart</code>. Its <code>ItemDetails</code> for 410 identifies Orchid. Process 411 rolls into this session. The monitor also checks 612 for activity while keeping its bytes separate.</li>
+  </ol>
+  <p>Without descriptions, the monitor can show plain processes. With Excel, two windows for <em>Aster.xlsx</em> and one for <em>Iris.xlsx</em> in a single process produce one <code>Workbook</code> item with two names. Windows supplies one set of counters for that process, so a per-file split would be a guess.</p>
+  <details class="sources"><summary>Source notes on identity, grouping and adapters</summary>
+    <ul class="refs">
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/ProcessSnapshot.cs#L6-L15">ProcessKey and ProcessSample</a> distinguish lifetimes. Compare <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/PLAN.md#L19-L24">the two memory measures</a> and <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/ProcessSnapshot.cs#L82-L90">their Windows counters</a>. <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/ProgramInfo.cs#L87-L103">AppIdentity.For</a> uses a Store package family when it recognizes one, otherwise a lowercased executable name.</li>
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/ProcessTree.cs#L33-L76">Parent checks, identity inheritance and assignment</a> stop at common Windows launchers. <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/tests/Aitasks.Tests/ProcessTreeTests.cs#L30-L72">Tree tests</a> cover separate selections, recycled IDs and cycles.</li>
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/AppAdapter.cs#L7-L31">Adapter contract</a>, <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/ClaudeAdapter.cs#L28-L89">session lookup and cache</a> and <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/ExcelAdapter.cs#L20-L63">window title cleanup</a> supply optional details. Compare <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/tests/Aitasks.Tests/ExcelAdapterTests.cs#L28-L42">shared and separate Excel instances</a>.</li>
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/UsageMonitor.cs#L134-L176">Usage and DescribedItem</a> build the two groups. <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/tests/Aitasks.Tests/UsageMonitorTests.cs#L169-L182">The named item test</a> keeps started memory separate.</li>
+    </ul>
+  </details>
+</section>
+<section id="activity">
+  <div class="chapter-no">03 &nbsp; / &nbsp; The idle test</div>
+  <h2>What can one millisecond change?</h2>
+  <p>The first sample sets a baseline for CPU share. At the next sample, only the build’s cumulative CPU counter has risen. Two calculations use this change.</p>
+  <figure aria-labelledby="fig3">
+    <div class="paper">
+      <div class="fig-number" id="fig3">Figure 3 &nbsp; / &nbsp; Two samples on four logical processors</div>
+      <div class="meter">
+        <div class="scale">
+          <div><b>09:00:00</b>CPU share unknown</div>
+          <div><b>09:00:15</b>+599 ms CPU</div>
+        </div>
+      </div>
+      <div class="duo">
+        <div><b>What percentage is shown?</b><p>599 ÷ (15,000 × 4) × 100 gives about 0.998%. The command rounds to 1%. At 600 ms the exact result is 1%.</p></div>
+        <div><b>Did the build do enough work?</b><p>599 ms falls short of 600 ms. At 600 ms, <code>ProcessActivity</code> records meaningful use at 09:00:15.</p></div>
+      </div>
+    </div>
+    <figcaption>CPU share uses time since the previous sample. The activity test accumulates CPU time across samples in its own window.</figcaption>
+  </figure>
+  <p>That window restarts when use crosses the threshold or the window reaches one minute. Across longer sampling gaps the threshold scales with elapsed time. A two-minute gap needs 1,200 ms. This keeps tiny wakeups during a long pause from looking like recent work.</p>
+  <p>For an idle session with a timestamp, <code>DescribedItem</code> takes the later of the reported idle start and the most recent meaningful use it saw in the group. At 599 ms there is no such observation, so 07:30 stands. At 600 ms the build supplies a new time, 09:00:15. The session’s unused duration becomes zero. With an unknown status or missing idle time, the monitor falls back to its own activity records.</p>
+  <figure aria-labelledby="fig4">
+    <div class="paper">
+      <div class="fig-number" id="fig4">Figure 4 &nbsp; / &nbsp; Replay the second sample</div>
+      <h3>Which memory reaches the headline?</h3>
+      <p class="fine js-only">Start with 599 ms and an idle session. Try 600 ms, then select Build separately. Each change replays the same two observations.</p>
+      <div class="controls js-only">
+        <label>Build CPU time<select id="cpu"><option value="599">599 ms</option><option value="600">600 ms</option></select></label>
+        <label>Session file<select id="state"><option value="idle">Idle since 07:30</option><option value="busy">Busy</option><option value="broken">Unreadable</option></select></label>
+        <label class="tick"><input type="checkbox" id="separate">Select Build separately</label>
+      </div>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        <div class="panel">
+          <div class="label">Tray headline</div>
+          <div class="sum" id="headline">240 MB unused</div>
+          <div class="row"><span>Claude committed</span><b id="total">300 MB</b></div>
+          <div class="row"><span>Claude items</span><b id="items">Orchid · 90 min unused</b></div>
+          <div class="row"><span>Build · 60 MB</span><b id="owner">Started by Claude · 1% CPU</b></div>
+          <div class="row"><span>JSON <code>unusedBytes</code></span><b id="unused">251658240</b></div>
+        </div>
+        <div class="readout" id="why">The build falls 1 ms short. Orchid keeps its 07:30 timestamp. Only its 240 MB passes the one-hour test.</div>
+      </div>
+      <noscript><p class="fine">At 600 ms the headline becomes “Nothing unused”. Select Build separately and Orchid keeps its 90 minutes because the build now belongs to a different app.</p></noscript>
+    </div>
+    <figcaption>A session marked busy always counts as in use. For this replay, an unreadable session file means the adapter has no earlier good copy.</figcaption>
+  </figure>
+  <p><code>AppUsage.Unused</code> includes own items unused for <strong>at least an hour</strong>. Their committed bytes make up the headline. Started programs add to committed totals while staying out of the unused sum. A long idle time alone cannot tell you whether work is safe to interrupt. This version only monitors.</p>
+  <details class="sources"><summary>Source notes on timing and the 12 replay cases</summary>
+    <ul class="refs">
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/ProcessActivity.cs#L7-L55">ProcessActivity.Observe</a> compares raw times before rounding and scales the threshold for long gaps. See <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/tests/Aitasks.Tests/UsageMonitorTests.cs#L36-L68">short wakeups and CPU share</a> and <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/tests/Aitasks.Tests/UsageMonitorTests.cs#L105-L113">long gaps</a>.</li>
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/UsageMonitor.cs#L38-L69">The sample clock</a> uses elapsed time and remembers a conversion for a reported idle start. <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/tests/Aitasks.Tests/UsageMonitorTests.cs#L90-L103">Moving the clock</a> exercises that distinction.</li>
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/UsageMonitor.cs#L162-L191">The busy, idle and fallback branches</a> apply different timing rules. <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/tests/Aitasks.Tests/UsageMonitorTests.cs#L184-L210">Session activity tests</a> include a busy child under an idle parent.</li>
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/Report.cs#L32-L53">AppUsage and MonitorReport</a> sum eligible items. <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/tests/Aitasks.Tests/UsageMonitorTests.cs#L131-L140">A quiet helper</a> still contributes no unused bytes.</li>
+      <li>The replay uses invented observations run through the pinned C# collector, panel model and serializer. <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/tests/Aitasks.Tests/Fakes.cs#L5-L12">FakePrograms</a> and <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/tests/Aitasks.Tests/Fakes.cs#L27-L43">the test clock and sample builder</a> let those inputs run without reading a desktop.</li>
+    </ul>
+  </details>
+</section>
+<section id="outputs">
+  <div class="chapter-no">04 &nbsp; / &nbsp; Two views</div>
+  <h2>How can you check the report?</h2>
+  <p>Return to the 599 ms example with Claude selected alone. <code>PanelModel.Show</code> and <code>AgentReport.ToJson</code> read the same <code>MonitorReport</code> structure. Compare what each exposes.</p>
+  <figure aria-labelledby="fig5">
+    <div class="sheet">
+      <div class="fig-number" id="fig5">Figure 5 &nbsp; / &nbsp; One report, two representations</div>
+      <dl class="keys">
+        <div><dt>Tray headline</dt><dd><b>240 MB unused</b><br>One eligible session</dd></div>
+        <div><dt>Root JSON field</dt><dd><code>unusedBytes</code> = 251658240</dd></div>
+        <div><dt>Claude tooltip</dt><dd>240 MB of 300 MB unused</dd></div>
+        <div><dt>Application field</dt><dd><code>committedBytes</code> = 314572800</dd></div>
+        <div><dt>Everything else</dt><dd>60 MB in Started programs</dd></div>
+        <div><dt>First started program</dt><dd><code>unused</code> = false<br><code>cpuPercent</code> = 1</dd></div>
+      </dl>
+    </div>
+    <figcaption>The app bar compares Claude with the largest unused amount across apps. It is full here. The session’s item bar uses 240 ÷ 300 and fills 80%.</figcaption>
+  </figure>
+  <details class="sources"><summary>Inspect the full JSON for the 599 ms example</summary><pre>{
+  "time": "2027-01-04T09:00:15+00:00",
+  "countingSince": "2027-01-04T09:00:00+00:00",
+  "unusedAfterMinutes": 60,
+  "computerRamUsedBytes": 8589934592,
+  "computerRamTotalBytes": 17179869184,
+  "unusedBytes": 251658240,
+  "applications": [
+    {
+      "name": "Claude",
+      "running": true,
+      "unusedBytes": 251658240,
+      "committedBytes": 314572800,
+      "someNamesUnavailable": false,
+      "items": [
+        {
+          "kind": "session",
+          "names": [
+            "Orchid"
+          ],
+          "processId": 410,
+          "unused": true,
+          "unusedMinutes": 90,
+          "committedBytes": 251658240,
+          "inRamBytes": 125829120,
+          "cpuPercent": 0
+        }
+      ],
+      "startedPrograms": [
+        {
+          "kind": "process",
+          "names": [
+            "build.exe"
+          ],
+          "processId": 612,
+          "unused": false,
+          "unusedMinutes": 0,
+          "committedBytes": 62914560,
+          "inRamBytes": 31457280,
+          "cpuPercent": 1
+        }
+      ]
+    }
+  ]
+}</pre></details>
+  <p>The command checks that the tray is running and connects to a named pipe restricted to the same Windows user. The tray writes a four-byte length followed by UTF-8 JSON. The command prints just the JSON. A real report may include private names and folders. An agent reading it can forward those details to its provider.</p>
+  <div class="question">
+    <p><strong>Predict the failure.</strong> What happens if Orchid’s file is unreadable on the very first sample? What if Windows cannot return the process list instead?</p>
+    <details>
+      <summary>Compare the two outcomes</summary>
+      <p><strong>Missing details.</strong> With no cached name, the adapter reports an incomplete reading. Claude still has 300 MB, two plain process items and one started build. The JSON flags <code>someNamesUnavailable</code>. No prior idle time is known. A later partial file can reuse a cached good reading for the same lifetime.</p>
+      <p><strong>Missing sample.</strong> The panel clears stale rows on refresh. If sampling still fails when the agent asks, the pipe returns length zero. The command writes an error and exits with status 1. A missing tray also produces an error.</p>
+    </details>
+  </div>
+  <h3>What survives restarting the tray?</h3>
+  <p><code>SettingsStore</code> saves application IDs, display names and language in <code>%LOCALAPPDATA%\aitasks\settings.json</code>. It writes a temporary file and then replaces the old one. Activity lives in memory. After a restart, plain processes start counting again, while a valid session timestamp can still reach back to 07:30.</p>
+  <details class="sources"><summary>Source notes on display, delivery and recovery</summary>
+    <ul class="refs">
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Panel/PanelModel.cs#L70-L103">Headline and unavailable state</a>, <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Panel/Strings.cs#L60-L74">MB and percent formatting</a> and <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Panel/Rows.cs#L193-L207">application bars</a> map values onto rows. <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/tests/Aitasks.Tests/PanelModelTests.cs#L23-L69">Panel tests</a> verify each denominator.</li>
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/AgentReport.cs#L11-L48">The JSON projection</a> and <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/tests/Aitasks.Tests/AgentTests.cs#L18-L41">its contract test</a> distinguish precise byte counts, whole minutes, nullable CPU and started programs.</li>
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/AgentPipe.cs#L11-L68">Pipe protocol</a> connects <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Command/Program.cs#L22-L60">the command</a> to <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Panel/App.xaml.cs#L161-L179">the tray’s answer</a>. <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/README.md#L38-L41">Agent use</a> describes the privacy boundary.</li>
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/ClaudeAdapter.cs#L42-L66">Cached details</a> and <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/UsageMonitor.cs#L112-L132">adapter exceptions</a> preserve process data. Compare <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Panel/App.xaml.cs#L197-L210">sampling failures</a> and <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Panel/App.xaml.cs#L236-L240">the resulting refresh</a>.</li>
+      <li><a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Panel/PanelModel.cs#L135-L147">Selection changes</a> trigger <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/src/Aitasks.Core/SettingsStore.cs#L9-L51">a settings save</a>. <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/tests/Aitasks.Tests/SettingsStoreTests.cs#L12-L39">Recovery tests</a> cover unreadable or malformed settings. <a href="https://github.com/cpaikr/aitasks/blob/187b0e6deb721e9c5b0fe277ccf96a20cdec98c2/PLAN.md#L58-L80">The plan</a> puts closing processes and longer history in future work.</li>
+    </ul>
+  </details>
+</section>
+</article>
+</main>
+<footer class="reading-foot"><span>aitasks &nbsp; / &nbsp; 23 December 2026</span><a href="#top">Back to top ↑</a></footer>
+</div>
+<script>
+(() => {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const cpu = byId('cpu'), state = byId('state'), separate = byId('separate');
+  const replays = {"599-0-idle":["240 MB unused",314572800,90,251658240,1],"599-0-busy":["Nothing unused",314572800,0,0,1],"599-0-broken":["Nothing unused",314572800,0,0,1],"599-1-idle":["240 MB unused",251658240,90,251658240,1],"599-1-busy":["Nothing unused",251658240,0,0,1],"599-1-broken":["Nothing unused",251658240,0,0,1],"600-0-idle":["Nothing unused",314572800,0,0,1],"600-0-busy":["Nothing unused",314572800,0,0,1],"600-0-broken":["Nothing unused",314572800,0,0,1],"600-1-idle":["240 MB unused",251658240,90,251658240,1],"600-1-busy":["Nothing unused",251658240,0,0,1],"600-1-broken":["Nothing unused",251658240,0,0,1]};
+  function render() {
+    const ms = Number(cpu.value), split = separate.checked, mode = state.value;
+    const key = ms+'-'+Number(split)+'-'+mode;
+    const [headline, total, minutes, unused, percent] = replays[key];
+    byId('headline').textContent = headline;
+    byId('total').textContent = (total / 1048576)+' MB';
+    byId('items').textContent = mode === 'broken' ? '2 processes · names unavailable' :
+      'Orchid · '+(minutes ? minutes+' min unused' : 'in use');
+    byId('owner').textContent = (split ? 'Own app' : 'Started by Claude')+' · '+percent+'% CPU';
+    byId('unused').textContent = unused;
+    byId('why').textContent = mode === 'broken'
+      ? 'With no valid file or cached reading, Claude has two plain processes. Only 15 seconds have elapsed since collection began.'
+      : mode === 'busy'
+      ? 'A busy session uses the current time as its last use. Its own CPU counters can stay flat.'
+      : split
+      ? 'The build matches its own selection first. Its CPU no longer affects Orchid, which keeps the 07:30 timestamp. Both apps together still hold 300 MB.'
+      : ms === 600
+      ? 'The build reaches 600 ms. That moves Orchid’s last use forward to 09:00:15. None of its memory qualifies as unused.'
+      : 'The build falls 1 ms short. Orchid keeps its 07:30 timestamp. Only its 240 MB passes the one-hour test.';
+  }
+  [cpu,state,separate].forEach(el=>el.addEventListener('change',render));
+  render();
+  document.documentElement.classList.add('enhanced');
+  const chapters = Array.from(document.querySelectorAll('article section'));
+  const nav = Array.from(document.querySelectorAll('.rail ol a'));
+  let current = -1;
+  function showChapter() {
+    let i=0;
+    chapters.forEach((chapter, idx) => { if(chapter.getBoundingClientRect().top<=window.innerHeight*.28) i=idx; });
+    if (i===current) return;
+    if (current>=0) nav[current].removeAttribute('aria-current');
+    current=i;
+    nav[i].setAttribute('aria-current','location');
+  }
+  window.addEventListener('scroll',showChapter,{passive:true});
+  window.addEventListener('resize',showChapter);
+  showChapter();
+})();
+</script>
+</body>
+</html>
